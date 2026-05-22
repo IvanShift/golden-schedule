@@ -208,12 +208,23 @@ export async function saveLessons(lessonsToSave: Lesson[]): Promise<Lesson[]> {
 }
 
 export async function removeLesson(lessonId: string): Promise<void> {
-  if (!supabase) {
-    writeLocalLessons(readLocalLessons().filter((lesson) => lesson.id !== lessonId));
+  await removeLessons([lessonId]);
+}
+
+export async function removeLessons(lessonIds: string[]): Promise<void> {
+  const uniqueLessonIds = [...new Set(lessonIds)];
+
+  if (!uniqueLessonIds.length) {
     return;
   }
 
-  const { error } = await supabase.from('lessons').delete().eq('id', lessonId);
+  if (!supabase) {
+    const lessonIdsToRemove = new Set(uniqueLessonIds);
+    writeLocalLessons(readLocalLessons().filter((lesson) => !lessonIdsToRemove.has(lesson.id)));
+    return;
+  }
+
+  const { error } = await supabase.from('lessons').delete().in('id', uniqueLessonIds);
 
   if (error) {
     throw error;

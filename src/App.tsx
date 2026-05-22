@@ -8,6 +8,7 @@ import {
   loadLessons,
   loadStudents,
   removeLesson,
+  removeLessons,
   removeStudent,
   saveLesson as saveLessonToStorage,
   saveLessons,
@@ -118,6 +119,20 @@ function normalizePrice(price: unknown) {
 
 function sortLessons(lessons: Lesson[]) {
   return [...lessons].sort((first, second) => `${first.date}${first.time}`.localeCompare(`${second.date}${second.time}`));
+}
+
+function getDayOfWeek(isoDate: string) {
+  return new Date(`${isoDate}T12:00:00`).getDay();
+}
+
+function isSameFutureWeeklyLesson(lesson: Lesson, targetLesson: Lesson) {
+  return (
+    lesson.date >= targetLesson.date &&
+    lesson.time === targetLesson.time &&
+    lesson.subject === targetLesson.subject &&
+    lesson.student === targetLesson.student &&
+    getDayOfWeek(lesson.date) === getDayOfWeek(targetLesson.date)
+  );
 }
 
 function sortStudents(students: Student[]) {
@@ -422,6 +437,41 @@ export function App() {
     }
   }
 
+  async function deleteLessonForever(lessonId: string) {
+    const targetLesson = lessons.find((lesson) => lesson.id === lessonId);
+
+    if (!targetLesson) {
+      return;
+    }
+
+    const lessonsToDelete = lessons.filter((lesson) => isSameFutureWeeklyLesson(lesson, targetLesson));
+    const shouldDelete = window.confirm(`Удалить этот урок и все будущие такие же занятия?\nБудет удалено: ${lessonsToDelete.length}.`);
+
+    if (!shouldDelete) {
+      return;
+    }
+
+    const previousLessons = lessons;
+    const lessonIdsToDelete = lessonsToDelete.map((lesson) => lesson.id);
+    const lessonIdsToDeleteSet = new Set(lessonIdsToDelete);
+
+    setLessons((currentLessons) => currentLessons.filter((lesson) => !lessonIdsToDeleteSet.has(lesson.id)));
+    setIsSaving(true);
+    setStatusMessage('');
+    closeEditor();
+
+    try {
+      await removeLessons(lessonIdsToDelete);
+      await refreshLessons();
+      setStatusMessage('Урок удален навсегда.');
+    } catch {
+      setLessons(previousLessons);
+      setStatusMessage('Не удалось удалить уроки. Попробуй еще раз.');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   async function saveStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -627,26 +677,28 @@ export function App() {
               >
                 <svg className="mora-icon" viewBox="0 0 64 64" aria-hidden="true">
                   <defs>
-                    <linearGradient id="mora-coin-fill" x1="16" y1="8" x2="48" y2="58" gradientUnits="userSpaceOnUse">
-                      <stop offset="0" stopColor="#fff3a4" />
-                      <stop offset="0.42" stopColor="#e7bb42" />
-                      <stop offset="1" stopColor="#8d5517" />
-                    </linearGradient>
-                    <linearGradient id="mora-mark-fill" x1="24" y1="10" x2="42" y2="52" gradientUnits="userSpaceOnUse">
-                      <stop offset="0" stopColor="#fff7bd" />
-                      <stop offset="0.55" stopColor="#dca93a" />
+                    <radialGradient id="mora-coin-fill" cx="24" cy="17" r="42" gradientUnits="userSpaceOnUse">
+                      <stop offset="0" stopColor="#fff7b8" />
+                      <stop offset="0.42" stopColor="#e8bd42" />
+                      <stop offset="0.74" stopColor="#b97821" />
+                      <stop offset="1" stopColor="#704014" />
+                    </radialGradient>
+                    <linearGradient id="mora-mark-fill" x1="18" y1="9" x2="47" y2="54" gradientUnits="userSpaceOnUse">
+                      <stop offset="0" stopColor="#fff0a3" />
+                      <stop offset="0.52" stopColor="#d69a28" />
                       <stop offset="1" stopColor="#7b4514" />
                     </linearGradient>
                   </defs>
                   <circle cx="32" cy="32" r="28" fill="url(#mora-coin-fill)" stroke="#7b4514" strokeWidth="3" />
-                  <circle cx="32" cy="32" r="22" fill="none" stroke="#fff2a7" strokeWidth="2.4" opacity="0.62" />
-                  <path className="mora-star" d="M32 9 37 25 54 27 40 37 44 53 32 44 20 53 24 37 10 27 27 25Z" />
-                  <path className="mora-petal mora-petal-top" d="M32 8C41 22 39 33 32 41 25 33 23 22 32 8Z" />
-                  <path className="mora-petal mora-petal-left" d="M9 38C24 27 36 28 43 36 33 42 22 45 9 38Z" />
-                  <path className="mora-petal mora-petal-right" d="M55 38C40 27 28 28 21 36 31 42 42 45 55 38Z" />
-                  <path className="mora-cut" d="M32 19C36 27 35 32 32 36 29 32 28 27 32 19Z" />
-                  <path className="mora-cut" d="M19 38C28 33 34 34 38 37 31 40 25 41 19 38Z" />
-                  <path className="mora-cut" d="M45 38C36 33 30 34 26 37 33 40 39 41 45 38Z" />
+                  <circle cx="32" cy="32" r="23" fill="none" stroke="#6b3d13" strokeWidth="1.8" opacity="0.6" />
+                  <circle className="mora-inner-ring" cx="32" cy="32" r="20" />
+                  <path className="mora-star" d="M32 10 38 25 54 32 38 39 32 54 26 39 10 32 26 25Z" />
+                  <path className="mora-mark" d="M32 8C39 18 42 27 37 36 35 39 33 42 32 46 31 42 29 39 27 36 22 27 25 18 32 8Z" />
+                  <path className="mora-mark" d="M9 39C20 32 29 29 37 35 40 37 43 39 47 40 43 41 40 43 37 45 28 51 19 48 9 39Z" />
+                  <path className="mora-mark" d="M55 39C44 32 35 29 27 35 24 37 21 39 17 40 21 41 24 43 27 45 36 51 45 48 55 39Z" />
+                  <path className="mora-cut" d="M32 20C35 27 35 32 32 37 29 32 29 27 32 20Z" />
+                  <path className="mora-cut" d="M21 39C28 35 33 35 38 38 32 41 27 42 21 39Z" />
+                  <path className="mora-cut" d="M43 39C36 35 31 35 26 38 32 41 37 42 43 39Z" />
                 </svg>
               </button>
               <button type="button" className="icon-button" onClick={() => setIsStudentManagerOpen(true)} title="Адепты">
@@ -882,10 +934,22 @@ export function App() {
 
             <footer>
               {draft.id && (
-                <button type="button" className="danger-button" onClick={() => void deleteLesson(draft.id!)}>
-                  <Trash2 size={17} />
-                  Удалить
-                </button>
+                <div className="danger-actions">
+                  <button type="button" className="danger-button" onClick={() => void deleteLesson(draft.id!)} disabled={isSaving} title="Удалить только этот урок">
+                    <Trash2 size={17} />
+                    Удалить
+                  </button>
+                  <button
+                    type="button"
+                    className="danger-button permanent-danger-button"
+                    onClick={() => void deleteLessonForever(draft.id!)}
+                    disabled={isSaving}
+                    title="Удалить этот урок и все будущие такие же занятия"
+                  >
+                    <Trash2 size={17} />
+                    Удалить навсегда
+                  </button>
+                </div>
               )}
               <button type="submit" className="primary-button" disabled={isSaving}>
                 <Save size={17} />

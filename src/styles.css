@@ -79,7 +79,10 @@ button {
 .character-panel {
   position: sticky;
   top: 12px;
+  height: calc(100vh - 28px);
+  height: calc(100svh - 28px);
   min-height: calc(100vh - 28px);
+  min-height: calc(100svh - 28px);
   overflow: hidden;
   border-radius: 8px;
   background:
@@ -113,10 +116,10 @@ button {
 .character-panel img {
   width: 100%;
   height: calc(100vh - 28px);
-  min-height: 680px;
+  height: calc(100svh - 28px);
   display: block;
-  object-fit: cover;
-  object-position: 50% 10%;
+  object-fit: contain;
+  object-position: 50% 50%;
   filter: drop-shadow(0 20px 22px rgba(0, 0, 0, 0.32));
 }
 
@@ -283,22 +286,27 @@ p {
 }
 
 .mora-star {
-  fill: #8f571b;
-  opacity: 0.72;
+  fill: rgba(92, 52, 18, 0.34);
 }
 
-.mora-petal {
+.mora-mark {
   fill: url("#mora-mark-fill");
   stroke: #7b4514;
   stroke-linejoin: round;
-  stroke-width: 2.3;
+  stroke-width: 2;
 }
 
 .mora-cut {
-  fill: rgba(255, 244, 176, 0.44);
+  fill: rgba(255, 246, 182, 0.72);
   stroke: #fff2a7;
   stroke-linejoin: round;
-  stroke-width: 1.35;
+  stroke-width: 1.1;
+}
+
+.mora-inner-ring {
+  fill: none;
+  stroke: rgba(255, 245, 188, 0.7);
+  stroke-width: 2.2;
 }
 
 .icon-button:hover,
@@ -544,21 +552,21 @@ p {
 
 .lesson-card span {
   color: #74501f;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 900;
 }
 
 .lesson-card strong {
   grid-column: 1 / -1;
   color: #241914;
-  font-size: 13px;
+  font-size: 14.3px;
   overflow-wrap: anywhere;
 }
 
 .lesson-card small {
   grid-column: 1 / -1;
   color: #5d4631;
-  font-size: 11px;
+  font-size: 12.1px;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
@@ -759,8 +767,15 @@ p {
 }
 
 .lesson-modal footer {
-  justify-content: flex-end;
+  justify-content: space-between;
   flex-wrap: wrap;
+}
+
+.danger-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-right: auto;
 }
 
 .primary-button,
@@ -797,9 +812,12 @@ p {
 }
 
 .danger-button {
-  margin-right: auto;
   border-color: rgba(139, 61, 44, 0.34);
   color: #8b3d2c;
+}
+
+.permanent-danger-button {
+  background: rgba(139, 61, 44, 0.08);
 }
 
 .student-modal {
@@ -922,6 +940,7 @@ p {
   .character-panel {
     position: relative;
     top: auto;
+    height: auto;
     min-height: 360px;
   }
 
