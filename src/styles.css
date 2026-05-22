@@ -84,9 +84,6 @@ button {
   min-height: calc(100vh - 28px);
   min-height: calc(100svh - 28px);
   overflow: hidden;
-  display: grid;
-  place-items: center;
-  padding: 22px 14px 42px;
   border-radius: 8px;
   background:
     linear-gradient(180deg, rgba(48, 30, 23, 0.98), rgba(93, 58, 31, 0.95) 52%, rgba(31, 67, 61, 0.94)),
@@ -118,7 +115,8 @@ button {
 
 .character-panel img {
   width: 100%;
-  height: 100%;
+  height: calc(100vh - 28px);
+  height: calc(100svh - 28px);
   display: block;
   object-fit: contain;
   object-position: 50% 50%;
@@ -944,7 +942,6 @@ p {
     top: auto;
     height: auto;
     min-height: 360px;
-    padding: 18px 12px 34px;
   }
 
   .character-panel img {
@@ -970,7 +967,6 @@ p {
 
   .character-panel {
     min-height: 280px;
-    padding: 16px 10px 30px;
   }
 
   .character-panel img {
