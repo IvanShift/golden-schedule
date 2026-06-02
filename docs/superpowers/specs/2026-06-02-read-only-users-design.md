@@ -24,7 +24,7 @@ The RLS model will be:
 - Authenticated users can read `lessons` and `students`.
 - Authenticated users can write `lessons` and `students` only when their role is `editor`.
 - Existing authenticated users without a row in `user_roles` remain editors for backward compatibility.
-- The two requested email addresses get `readonly` rows.
+- The two requested email addresses are treated as `readonly` by email fallback and also get `readonly` rows when the Auth users exist.
 
 This protects writes at the database level. The UI will also hide or disable editing actions for read-only users so the app feels intentional instead of showing controls that fail.
 
@@ -45,6 +45,7 @@ Allow authenticated users to read only their own role row. Do not allow client-s
 Create a helper function such as `public.current_user_access_level()` that returns:
 
 - the current user's role from `user_roles`, when a row exists;
+- `readonly` for the two requested email addresses, even if the role row has not been inserted yet;
 - `editor` when no row exists, preserving current behavior for existing accounts.
 
 Update `lessons` and `students` policies:

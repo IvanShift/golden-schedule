@@ -7,5 +7,3 @@ export const supabase =
   SUPABASE_URL && SUPABASE_ANON_KEY
     ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
     : null;
-
-export const hasSupabaseConfig = Boolean(supabase);

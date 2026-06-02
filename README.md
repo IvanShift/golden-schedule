@@ -9,6 +9,13 @@ npm install
 npm run dev
 ```
 
+## Проверка
+
+```bash
+npm test
+npm run build
+```
+
 ## Supabase
 
 1. Создай проект в Supabase.

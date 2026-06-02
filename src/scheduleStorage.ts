@@ -81,7 +81,7 @@ export async function loadStudents(): Promise<Student[]> {
     .order('last_name', { ascending: true });
 
   if (error) {
-    return readLocalStudents();
+    throw error;
   }
 
   return (data ?? []).map(rowToStudent);
@@ -105,13 +105,7 @@ export async function saveStudent(student: Student): Promise<Student> {
     .single();
 
   if (error) {
-    const students = readLocalStudents();
-    const nextStudents = sortStudents([
-      ...students.filter((item) => item.id !== student.id),
-      student,
-    ]);
-    writeLocalStudents(nextStudents);
-    return student;
+    throw error;
   }
 
   return rowToStudent(data);
@@ -126,7 +120,7 @@ export async function removeStudent(studentId: string): Promise<void> {
   const { error } = await supabase.from('students').delete().eq('id', studentId);
 
   if (error) {
-    writeLocalStudents(readLocalStudents().filter((student) => student.id !== studentId));
+    throw error;
   }
 }
 

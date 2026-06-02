@@ -1,7 +1,7 @@
 import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, KeyRound, LogOut, Plus, RefreshCw, Save, Sparkles, Trash2, UserPlus, Users, X } from 'lucide-react';
 import type { DraftLesson, DraftStudent, Lesson, Student, Subject } from './types';
-import zhongliTeacher from './assets/zhongli-teacher-glasses.png';
+import zhongliTeacher from './assets/zhongli-teacher-clean.png';
 import {
   addDays,
   getTodayIso,
@@ -16,6 +16,7 @@ import {
   scheduleStorageMode,
 } from './scheduleStorage';
 import { supabase } from './supabaseClient';
+import { canEdit, loadCurrentAccessLevel, type AccessLevel } from './accessControl';
 
 const dayFormatter = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' });
 const dateFormatter = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit' });
@@ -153,6 +154,7 @@ export function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [accessLevel, setAccessLevel] = useState<AccessLevel>('readonly');
   const [weekStart, setWeekStart] = useState(() => startOfWeek(getTodayIso()));
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
@@ -165,6 +167,7 @@ export function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
+  const isEditor = canEdit(accessLevel);
 
   async function refreshLessons() {
     setIsLoading(true);
@@ -186,6 +189,7 @@ export function App() {
     setDraft(null);
     setIsStudentManagerOpen(false);
     setDraggedLessonId(null);
+    setAccessLevel('readonly');
     setStatusMessage('');
   }
 
@@ -202,6 +206,7 @@ export function App() {
     let isMounted = true;
 
     if (!supabase) {
+      setAccessLevel('editor');
       setIsAuthenticated(true);
       setIsAuthLoading(false);
       return;
@@ -230,6 +235,31 @@ export function App() {
       data.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    if (!isAuthenticated) {
+      setAccessLevel('readonly');
+      return;
+    }
+
+    loadCurrentAccessLevel()
+      .then((loadedAccessLevel) => {
+        if (isMounted) {
+          setAccessLevel(loadedAccessLevel);
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setAccessLevel('readonly');
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -302,6 +332,10 @@ export function App() {
   }
 
   function openEditor(date: string, time: string) {
+    if (!isEditor) {
+      return;
+    }
+
     const existingLesson = lessons.find((lesson) => lesson.date === date && lesson.time === time);
     setDraft(existingLesson ?? createEmptyLesson(date, time));
     setLessonRepeatMode('single');
@@ -367,6 +401,10 @@ export function App() {
 
   async function saveLesson(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!isEditor) {
+      return;
+    }
+
     if (!draft || !draft.student.trim()) {
       return;
     }
@@ -420,6 +458,10 @@ export function App() {
   }
 
   async function deleteLesson(lessonId: string) {
+    if (!isEditor) {
+      return;
+    }
+
     const previousLessons = lessons;
 
     setLessons((currentLessons) => currentLessons.filter((lesson) => lesson.id !== lessonId));
@@ -438,6 +480,10 @@ export function App() {
   }
 
   async function deleteLessonForever(lessonId: string) {
+    if (!isEditor) {
+      return;
+    }
+
     const targetLesson = lessons.find((lesson) => lesson.id === lessonId);
 
     if (!targetLesson) {
@@ -474,6 +520,10 @@ export function App() {
 
   async function saveStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (!isEditor) {
+      return;
+    }
 
     const normalizedStudent: Student = {
       id: crypto.randomUUID(),
@@ -516,6 +566,10 @@ export function App() {
   }
 
   async function updateStudentPrice(studentId: string, price: number) {
+    if (!isEditor) {
+      return;
+    }
+
     const studentToUpdate = students.find((student) => student.id === studentId);
 
     if (!studentToUpdate) {
@@ -538,6 +592,10 @@ export function App() {
   }
 
   async function deleteStudent(studentId: string) {
+    if (!isEditor) {
+      return;
+    }
+
     const deletedStudent = students.find((student) => student.id === studentId);
     const previousStudents = students;
 
@@ -560,6 +618,10 @@ export function App() {
   }
 
   async function moveLesson(lessonId: string, date: string, time: string) {
+    if (!isEditor) {
+      return;
+    }
+
     const movedLesson = lessons.find((lesson) => lesson.id === lessonId);
     const targetLesson = lessons.find((lesson) => lesson.id !== lessonId && lesson.date === date && lesson.time === time);
 
@@ -760,10 +822,18 @@ export function App() {
                         type="button"
                         className={`slot ${slotLessons.length ? 'has-lesson' : ''}`}
                         key={`${day}-${time}`}
-                        onClick={() => openEditor(day, time)}
-                        onDragOver={(event) => event.preventDefault()}
+                        onClick={() => {
+                          if (isEditor) {
+                            openEditor(day, time);
+                          }
+                        }}
+                        onDragOver={(event) => {
+                          if (isEditor) {
+                            event.preventDefault();
+                          }
+                        }}
                         onDrop={() => {
-                          if (draggedLessonId) {
+                          if (isEditor && draggedLessonId) {
                             const draggedLesson = lessons.find((lesson) => lesson.id === draggedLessonId);
                             const targetTime =
                               draggedLesson && time !== '20:00' ? `${time.slice(0, 2)}:${draggedLesson.time.slice(3, 5)}` : time;
@@ -772,23 +842,27 @@ export function App() {
                           }
                         }}
                         aria-label={`Ячейка ${fullDateFormatter.format(new Date(`${day}T12:00:00`))}, ${time}`}
-                        disabled={isLoading || isSaving}
+                        disabled={isLoading || isSaving || !isEditor}
                       >
                         {slotLessons.length ? (
                           <span className="slot-lessons">
                             {slotLessons.map((lesson) => (
                               <article
                                 className={`lesson-card subject-${lesson.subject}`}
-                                draggable={!isSaving}
+                                draggable={isEditor && !isSaving}
                                 key={lesson.id}
                                 style={{ '--lesson-offset': `${(getMinuteOffset(lesson.time) / 60) * 100}%` } as CSSProperties}
                                 onClick={(event) => {
                                   event.stopPropagation();
-                                  openEditor(day, lesson.time);
+                                  if (isEditor) {
+                                    openEditor(day, lesson.time);
+                                  }
                                 }}
                                 onDragStart={(event) => {
                                   event.stopPropagation();
-                                  setDraggedLessonId(lesson.id);
+                                  if (isEditor) {
+                                    setDraggedLessonId(lesson.id);
+                                  }
                                 }}
                                 onDragEnd={() => setDraggedLessonId(null)}
                               >
@@ -803,7 +877,7 @@ export function App() {
                           </span>
                         ) : (
                           <span className="empty-slot">
-                            <Plus size={15} aria-hidden="true" />
+                            {isEditor && <Plus size={15} aria-hidden="true" />}
                           </span>
                         )}
                       </button>
@@ -856,7 +930,7 @@ export function App() {
                 ))}
               </select>
             </label>
-            {!studentOptions.length && (
+            {isEditor && !studentOptions.length && (
               <button type="button" className="link-button" onClick={() => setIsStudentManagerOpen(true)}>
                 Добавить адепта
               </button>
@@ -973,7 +1047,8 @@ export function App() {
               </button>
             </header>
 
-            <form className="student-form" onSubmit={saveStudent}>
+            {isEditor && (
+              <form className="student-form" onSubmit={saveStudent}>
               <div className="student-form-grid">
                 <label>
                   Имя
@@ -1010,7 +1085,8 @@ export function App() {
                 <UserPlus size={17} />
                 Добавить
               </button>
-            </form>
+              </form>
+            )}
 
             <div className="student-lists">
               {(Object.keys(SUBJECT_LABELS) as Subject[]).map((subject) => (
@@ -1028,18 +1104,29 @@ export function App() {
                               min="0"
                               step="50"
                               value={student.pricePerLesson}
+                              disabled={!isEditor}
                               onChange={(event) => {
+                                if (!isEditor) {
+                                  return;
+                                }
+
                                 const pricePerLesson = normalizePrice(event.target.value);
                                 setStudents((currentStudents) =>
                                   sortStudents(currentStudents.map((currentStudent) => (currentStudent.id === student.id ? { ...currentStudent, pricePerLesson } : currentStudent))),
                                 );
                               }}
-                              onBlur={(event) => void updateStudentPrice(student.id, normalizePrice(event.target.value))}
+                              onBlur={(event) => {
+                                if (isEditor) {
+                                  void updateStudentPrice(student.id, normalizePrice(event.target.value));
+                                }
+                              }}
                             />
                           </label>
+                          {isEditor && (
                           <button type="button" className="icon-button small-icon-button" onClick={() => void deleteStudent(student.id)} title="Удалить адепта">
                             <Trash2 size={15} />
                           </button>
+                          )}
                         </li>
                       ))}
                     </ul>
