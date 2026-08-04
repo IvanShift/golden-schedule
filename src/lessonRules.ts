@@ -51,7 +51,11 @@ export function findLessonConflicts(candidates: LessonInterval[], existingLesson
 }
 
 export function getLessonTotalPriceKopecks(lesson: Pick<Lesson, 'basePriceKopecks' | 'durationMinutes'>) {
-  return (lesson.basePriceKopecks * lesson.durationMinutes) / 60;
+  const totalPriceKopecks = (lesson.basePriceKopecks * lesson.durationMinutes) / 60;
+  if (!Number.isInteger(totalPriceKopecks)) {
+    throw new RangeError('Lesson total price must be a whole number of kopecks.');
+  }
+  return totalPriceKopecks;
 }
 
 export function formatPriceKopecks(priceKopecks: number) {

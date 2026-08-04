@@ -64,4 +64,10 @@ describe('lesson price rules', () => {
     expect(formatPriceKopecks(48_750)).toBe('487,50 моры');
     expect(formatPriceKopecks(32_500)).toBe('325 моры');
   });
+
+  it('rejects a duration total that cannot be represented in whole kopecks', () => {
+    expect(() => getLessonTotalPriceKopecks(lesson({ basePriceKopecks: 1, durationMinutes: 90 }))).toThrow(
+      new RangeError('Lesson total price must be a whole number of kopecks.'),
+    );
+  });
 });
