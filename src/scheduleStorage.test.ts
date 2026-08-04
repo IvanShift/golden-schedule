@@ -11,7 +11,7 @@ vi.mock('./supabaseClient', () => ({
   },
 }));
 
-import { loadStudents, removeStudent, saveStudent } from './scheduleStorage';
+import { loadLessons, loadStudents, removeStudent, saveLesson, saveLessons, saveStudent } from './scheduleStorage';
 
 const student: Student = {
   id: 'student-1',
@@ -75,5 +75,74 @@ describe('scheduleStorage online student operations', () => {
 
     await expect(removeStudent(student.id)).rejects.toThrow('delete failed');
     expect(localStorage.setItem).not.toHaveBeenCalled();
+  });
+});
+
+describe('scheduleStorage online lesson operations', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    stubLocalStorage();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('loads duration and fixed price from Supabase lesson rows', async () => {
+    const query = {
+      data: [{
+        id: 'lesson-1', student: 'Маша', subject: 'english' as const, lesson_date: '2026-08-10',
+        lesson_time: '15:30:00', duration_minutes: 90, base_price_kopecks: 32_500, note: '',
+      }],
+      error: null,
+      order: vi.fn(() => query),
+      select: vi.fn(() => query),
+    };
+    supabaseMocks.from.mockReturnValue(query);
+
+    await expect(loadLessons()).resolves.toEqual([expect.objectContaining({
+      durationMinutes: 90,
+      basePriceKopecks: 32_500,
+    })]);
+  });
+
+  it('saves a lesson series in one upsert with duration and fixed price', async () => {
+    const rows = [
+      { id: 'one', student: 'Маша', subject: 'english' as const, lesson_date: '2026-08-10', lesson_time: '15:30', duration_minutes: 90, base_price_kopecks: 32_500, note: '' },
+      { id: 'two', student: 'Маша', subject: 'english' as const, lesson_date: '2026-08-17', lesson_time: '15:30', duration_minutes: 90, base_price_kopecks: 32_500, note: '' },
+    ];
+    const select = vi.fn().mockResolvedValue({ data: rows, error: null });
+    const upsert = vi.fn(() => ({ select }));
+    supabaseMocks.from.mockReturnValue({ upsert });
+
+    await saveLessons(rows.map((row) => ({
+      id: row.id, student: row.student, subject: 'english' as const, date: row.lesson_date,
+      time: row.lesson_time, durationMinutes: 90 as const, basePriceKopecks: 32_500, note: '',
+    })));
+
+    expect(upsert).toHaveBeenCalledOnce();
+    expect(upsert).toHaveBeenCalledWith(rows, { onConflict: 'id' });
+  });
+
+  it('saves one lesson without deleting another lesson in the same slot', async () => {
+    const single = vi.fn().mockResolvedValue({
+      data: {
+        id: 'lesson-1', student: 'Маша', subject: 'english', lesson_date: '2026-08-10',
+        lesson_time: '15:30', duration_minutes: 60, base_price_kopecks: 32_500, note: '',
+      },
+      error: null,
+    });
+    const select = vi.fn(() => ({ single }));
+    const upsert = vi.fn(() => ({ select }));
+    const deleteFrom = vi.fn();
+    supabaseMocks.from.mockReturnValue({ upsert, delete: deleteFrom });
+
+    await saveLesson({
+      id: 'lesson-1', student: 'Маша', subject: 'english', date: '2026-08-10', time: '15:30',
+      durationMinutes: 60, basePriceKopecks: 32_500, note: '',
+    });
+
+    expect(upsert).toHaveBeenCalledOnce();
+    expect(deleteFrom).not.toHaveBeenCalled();
   });
 });

@@ -10,8 +10,12 @@ type LessonRow = {
   subject: Subject;
   lesson_date: string;
   lesson_time: string;
+  duration_minutes?: number | null;
+  base_price_kopecks?: number | null;
   note: string | null;
 };
+
+const LESSON_SELECT = 'id, student, subject, lesson_date, lesson_time, duration_minutes, base_price_kopecks, note';
 
 type StudentRow = {
   id: string;
@@ -135,7 +139,7 @@ export async function loadLessons(): Promise<Lesson[]> {
 
   const { data, error } = await supabase
     .from('lessons')
-    .select('id, student, subject, lesson_date, lesson_time, note')
+    .select(LESSON_SELECT)
     .order('lesson_date', { ascending: true })
     .order('lesson_time', { ascending: true });
 
@@ -150,28 +154,17 @@ export async function saveLesson(lesson: Lesson): Promise<Lesson> {
   if (!supabase) {
     const lessons = readLocalLessons();
     const nextLessons = sortLessons([
-      ...lessons.filter((item) => item.id !== lesson.id && !isSameSlot(item, lesson)),
+      ...lessons.filter((item) => item.id !== lesson.id),
       lesson,
     ]);
     writeLocalLessons(nextLessons);
     return lesson;
   }
 
-  const { error: slotError } = await supabase
-    .from('lessons')
-    .delete()
-    .eq('lesson_date', lesson.date)
-    .eq('lesson_time', lesson.time)
-    .neq('id', lesson.id);
-
-  if (slotError) {
-    throw slotError;
-  }
-
   const { data, error } = await supabase
     .from('lessons')
     .upsert(lessonToRow(lesson), { onConflict: 'id' })
-    .select('id, student, subject, lesson_date, lesson_time, note')
+    .select(LESSON_SELECT)
     .single();
 
   if (error) {
@@ -196,7 +189,7 @@ export async function saveLessons(lessonsToSave: Lesson[]): Promise<Lesson[]> {
   const { data, error } = await supabase
     .from('lessons')
     .upsert(lessonsToSave.map(lessonToRow), { onConflict: 'id' })
-    .select('id, student, subject, lesson_date, lesson_time, note');
+    .select(LESSON_SELECT);
 
   if (error) {
     throw error;
@@ -232,7 +225,24 @@ export async function removeLessons(lessonIds: string[]): Promise<void> {
 function readLocalLessons() {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return stored ? (JSON.parse(stored) as Lesson[]) : INITIAL_LESSONS;
+    if (!stored) {
+      return INITIAL_LESSONS;
+    }
+
+    const students = readLocalStudents();
+    return (JSON.parse(stored) as Array<Partial<Lesson>>).map((storedLesson) => {
+      const matchedStudent = students.find((student) =>
+        student.subject === storedLesson.subject && formatStudentName(student) === storedLesson.student,
+      );
+
+      return {
+        ...storedLesson,
+        durationMinutes: storedLesson.durationMinutes === 90 ? 90 : 60,
+        basePriceKopecks: Number.isFinite(storedLesson.basePriceKopecks)
+          ? Math.max(0, Math.round(storedLesson.basePriceKopecks as number))
+          : (matchedStudent?.pricePerLesson ?? 0) * 100,
+      } as Lesson;
+    });
   } catch {
     return INITIAL_LESSONS;
   }
@@ -262,6 +272,8 @@ function lessonToRow(lesson: Lesson) {
     subject: lesson.subject,
     lesson_date: lesson.date,
     lesson_time: lesson.time,
+    duration_minutes: lesson.durationMinutes,
+    base_price_kopecks: lesson.basePriceKopecks,
     note: lesson.note,
   };
 }
@@ -283,8 +295,8 @@ function rowToLesson(row: LessonRow): Lesson {
     subject: row.subject,
     date: row.lesson_date,
     time: row.lesson_time.slice(0, 5),
-    durationMinutes: 60,
-    basePriceKopecks: 0,
+    durationMinutes: row.duration_minutes === 90 ? 90 : 60,
+    basePriceKopecks: Math.max(0, Math.round(Number(row.base_price_kopecks) || 0)),
     note: row.note ?? '',
   };
 }
@@ -309,10 +321,6 @@ function normalizeStudent(student: Student): Student {
 function normalizePrice(price: unknown) {
   const normalizedPrice = Number(price);
   return Number.isFinite(normalizedPrice) && normalizedPrice > 0 ? Math.round(normalizedPrice) : 0;
-}
-
-function isSameSlot(first: Lesson, second: Lesson) {
-  return first.date === second.date && first.time === second.time;
 }
 
 function sortLessons(lessons: Lesson[]) {
