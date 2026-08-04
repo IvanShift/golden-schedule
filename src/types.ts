@@ -1,5 +1,7 @@
 export type Subject = 'english' | 'physics';
 
+export type LessonDurationMinutes = 60 | 90;
+
 export type Student = {
   id: string;
   firstName: string;
@@ -14,6 +16,8 @@ export type Lesson = {
   subject: Subject;
   date: string;
   time: string;
+  durationMinutes: LessonDurationMinutes;
+  basePriceKopecks: number;
   note: string;
 };
 

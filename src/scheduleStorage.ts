@@ -41,6 +41,8 @@ export const INITIAL_LESSONS: Lesson[] = [
     subject: 'english',
     date: getTodayIso(),
     time: '10:00',
+    durationMinutes: 60,
+    basePriceKopecks: 0,
     note: 'Повторить Past Simple',
   },
   {
@@ -49,6 +51,8 @@ export const INITIAL_LESSONS: Lesson[] = [
     subject: 'physics',
     date: addDays(getTodayIso(), 1),
     time: '16:00',
+    durationMinutes: 60,
+    basePriceKopecks: 0,
     note: 'Задачи на силу трения',
   },
 ];
@@ -279,6 +283,8 @@ function rowToLesson(row: LessonRow): Lesson {
     subject: row.subject,
     date: row.lesson_date,
     time: row.lesson_time.slice(0, 5),
+    durationMinutes: 60,
+    basePriceKopecks: 0,
     note: row.note ?? '',
   };
 }

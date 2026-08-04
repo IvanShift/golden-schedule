@@ -88,6 +88,8 @@ function createEmptyLesson(date: string, time: string): DraftLesson {
     subject: 'english',
     date,
     time,
+    durationMinutes: 60,
+    basePriceKopecks: 0,
     note: '',
   };
 }
@@ -417,6 +419,8 @@ export function App() {
             subject: draft.subject,
             date: addDays(draft.date, index * 7),
             time: draft.time,
+            durationMinutes: draft.durationMinutes,
+            basePriceKopecks: draft.basePriceKopecks,
             note: draft.note.trim(),
           }))
         : [
@@ -426,6 +430,8 @@ export function App() {
               subject: draft.subject,
               date: draft.date,
               time: draft.time,
+              durationMinutes: draft.durationMinutes,
+              basePriceKopecks: draft.basePriceKopecks,
               note: draft.note.trim(),
             },
           ];
