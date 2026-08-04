@@ -455,16 +455,13 @@ p {
 .slot {
   min-height: 92px;
   position: relative;
+  z-index: auto;
   overflow: visible;
   border: 0;
   border-right: 1px solid rgba(145, 103, 43, 0.34);
   background: rgba(255, 252, 244, 0.42);
   padding: 0;
   text-align: left;
-}
-
-.slot.has-lesson {
-  z-index: 3;
 }
 
 .slot:disabled {

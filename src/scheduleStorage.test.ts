@@ -106,6 +106,23 @@ describe('scheduleStorage online lesson operations', () => {
     })]);
   });
 
+  it('fails closed when a 90 minute Supabase row has an odd-kopek price snapshot', async () => {
+    const query = {
+      data: [{
+        id: 'corrupt-price', student: 'Маша', subject: 'english' as const, lesson_date: '2026-08-10',
+        lesson_time: '15:30:00', duration_minutes: 90, base_price_kopecks: 1, note: '',
+      }],
+      error: null,
+      order: vi.fn(() => query),
+      select: vi.fn(() => query),
+    };
+    supabaseMocks.from.mockReturnValue(query);
+
+    await expect(loadLessons()).resolves.toEqual([
+      expect.objectContaining({ id: 'corrupt-price', durationMinutes: 90, basePriceKopecks: 0 }),
+    ]);
+  });
+
   it('saves a lesson series in one upsert with duration and fixed price', async () => {
     const rows = [
       { id: 'one', student: 'Маша', subject: 'english' as const, lesson_date: '2026-08-10', lesson_time: '15:30', duration_minutes: 90, base_price_kopecks: 32_500, note: '' },
@@ -169,7 +186,7 @@ describe('scheduleStorage online lesson operations', () => {
     }), { onConflict: 'id' });
   });
 
-  it('normalizes invalid runtime values in a batch online save payload', async () => {
+  it('fails closed instead of rounding a fractional price in a batch online save payload', async () => {
     const select = vi.fn().mockResolvedValue({ data: [], error: null });
     const upsert = vi.fn(() => ({ select }));
     supabaseMocks.from.mockReturnValue({ upsert });
@@ -181,7 +198,7 @@ describe('scheduleStorage online lesson operations', () => {
 
     expect(upsert).toHaveBeenCalledWith([expect.objectContaining({
       duration_minutes: 60,
-      base_price_kopecks: 32_501,
+      base_price_kopecks: 0,
     })], { onConflict: 'id' });
   });
 

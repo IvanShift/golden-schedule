@@ -85,9 +85,17 @@ check (duration_minutes in (60, 90));
 alter table public.lessons
 drop constraint if exists lessons_base_price_kopecks_check;
 
+update public.lessons
+set base_price_kopecks = 0
+where base_price_kopecks < 0
+  or (base_price_kopecks::bigint * duration_minutes::bigint) % 60::bigint <> 0;
+
 alter table public.lessons
 add constraint lessons_base_price_kopecks_check
-check (base_price_kopecks >= 0);
+check (
+  base_price_kopecks >= 0
+  and (base_price_kopecks::bigint * duration_minutes::bigint) % 60::bigint = 0
+);
 
 create unique index if not exists students_subject_name_unique
 on public.students (subject, first_name, last_name);

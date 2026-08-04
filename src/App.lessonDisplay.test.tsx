@@ -2,8 +2,12 @@
 
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Lesson, Student } from './types';
+
+const styles = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
 
 const storageMocks = vi.hoisted(() => ({
   loadLessons: vi.fn(),
@@ -54,6 +58,7 @@ const students: Student[] = [
 describe('lesson duration and price display', () => {
   let container: HTMLDivElement;
   let root: Root;
+  let stylesheet: HTMLStyleElement;
 
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -63,6 +68,9 @@ describe('lesson duration and price display', () => {
       lesson({ id: 'long', time: '12:30', durationMinutes: 90, basePriceKopecks: 32_500 }),
     ]);
     storageMocks.loadStudents.mockReset().mockResolvedValue(students);
+    stylesheet = document.createElement('style');
+    stylesheet.textContent = styles;
+    document.head.append(stylesheet);
     container = document.createElement('div');
     document.body.append(container);
     root = createRoot(container);
@@ -71,6 +79,7 @@ describe('lesson duration and price display', () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    stylesheet.remove();
     vi.restoreAllMocks();
   });
 
@@ -87,11 +96,43 @@ describe('lesson duration and price display', () => {
 
     const hourCard = container.querySelector<HTMLElement>('[data-lesson-id="hour"]');
     expect(hourCard?.style.getPropertyValue('--lesson-height')).toBe('100%');
+    expect(hourCard?.textContent).toContain('325 моры');
 
     const longCard = container.querySelector<HTMLElement>('[data-lesson-id="long"]');
     expect(longCard?.style.getPropertyValue('--lesson-height')).toBe('150%');
     expect(longCard?.textContent).toContain('12:30–14:00');
     expect(longCard?.textContent).toContain('487,50 моры');
     expect(container.querySelector('.week-summary')?.textContent).toContain('812,50 моры');
+  });
+
+  it('keeps adjacent offset lesson cards in the shared calendar stacking order', async () => {
+    storageMocks.loadLessons.mockResolvedValue([
+      lesson({ id: 'first-adjacent', time: '12:30', durationMinutes: 60 }),
+      lesson({ id: 'second-adjacent', time: '13:30', durationMinutes: 60 }),
+    ]);
+
+    await act(async () => {
+      root.render(<App />);
+    });
+
+    const firstCard = container.querySelector<HTMLElement>('[data-lesson-id="first-adjacent"]');
+    const secondCard = container.querySelector<HTMLElement>('[data-lesson-id="second-adjacent"]');
+    const firstSlot = firstCard?.closest<HTMLElement>('.slot');
+    const secondSlot = secondCard?.closest<HTMLElement>('.slot');
+    const firstRow = firstSlot?.closest<HTMLElement>('.calendar-row');
+    const secondRow = secondSlot?.closest<HTMLElement>('.calendar-row');
+    const header = container.querySelector<HTMLElement>('.calendar-header');
+
+    expect(firstCard?.style.getPropertyValue('--lesson-offset')).toBe('50%');
+    expect(secondCard?.style.getPropertyValue('--lesson-offset')).toBe('50%');
+    expect(firstSlot?.classList.contains('has-lesson')).toBe(true);
+    expect(secondSlot?.classList.contains('has-lesson')).toBe(true);
+    expect(firstRow?.nextElementSibling).toBe(secondRow);
+    expect(stylesheet.sheet?.cssRules.length).toBeGreaterThan(0);
+    expect(document.defaultView.getComputedStyle(firstSlot as HTMLElement).overflow).toBe('visible');
+    expect(document.defaultView.getComputedStyle(firstSlot as HTMLElement).zIndex).toBe('auto');
+    expect(document.defaultView.getComputedStyle(secondSlot as HTMLElement).zIndex).toBe('auto');
+    expect(document.defaultView.getComputedStyle(firstCard as HTMLElement).zIndex).toBe('2');
+    expect(document.defaultView.getComputedStyle(header as HTMLElement).zIndex).toBe('4');
   });
 });

@@ -234,19 +234,36 @@ function readLocalLessons() {
     }
 
     const students = readLocalStudents();
-    return (JSON.parse(stored) as Array<Partial<Lesson>>).map((storedLesson) => {
+    let needsMigration = false;
+    const normalizedLessons = (JSON.parse(stored) as Array<Partial<Lesson>>).map((storedLesson) => {
       const matchedStudent = students.find((student) =>
         student.subject === storedLesson.subject && formatStudentName(student) === storedLesson.student,
       );
+      const hasStoredPrice = Object.prototype.hasOwnProperty.call(storedLesson, 'basePriceKopecks');
 
-      return normalizeLesson({
+      const normalizedLesson = normalizeLesson({
         ...storedLesson,
         durationMinutes: storedLesson.durationMinutes as Lesson['durationMinutes'],
-        basePriceKopecks: Number.isFinite(storedLesson.basePriceKopecks)
+        basePriceKopecks: hasStoredPrice
           ? storedLesson.basePriceKopecks as number
           : (matchedStudent?.pricePerLesson ?? 0) * 100,
       } as Lesson);
+
+      if (
+        storedLesson.durationMinutes !== normalizedLesson.durationMinutes
+        || storedLesson.basePriceKopecks !== normalizedLesson.basePriceKopecks
+      ) {
+        needsMigration = true;
+      }
+
+      return normalizedLesson;
     });
+
+    if (needsMigration) {
+      writeLocalLessons(normalizedLessons);
+    }
+
+    return normalizedLessons;
   } catch {
     return INITIAL_LESSONS;
   }
@@ -308,12 +325,18 @@ function rowToLesson(row: LessonRow): Lesson {
 }
 
 function normalizeLesson(lesson: Lesson): Lesson {
+  const durationMinutes = lesson.durationMinutes === 90 ? 90 : 60;
   const price = Number(lesson.basePriceKopecks);
+  const totalPriceKopecks = (price * durationMinutes) / 60;
+  const hasRepresentablePrice =
+    Number.isSafeInteger(price)
+    && price >= 0
+    && Number.isSafeInteger(totalPriceKopecks);
 
   return {
     ...lesson,
-    durationMinutes: lesson.durationMinutes === 90 ? 90 : 60,
-    basePriceKopecks: Number.isFinite(price) ? Math.max(0, Math.round(price)) : 0,
+    durationMinutes,
+    basePriceKopecks: hasRepresentablePrice ? price : 0,
   };
 }
 
