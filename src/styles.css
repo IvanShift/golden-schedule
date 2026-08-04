@@ -395,7 +395,7 @@ p {
 .calendar-header {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 4;
   background:
     linear-gradient(180deg, rgba(55, 35, 24, 0.98), rgba(88, 57, 32, 0.98)),
     #372318;
@@ -444,6 +444,7 @@ p {
 }
 
 .calendar-row {
+  z-index: auto;
   border-bottom: 1px solid rgba(145, 103, 43, 0.38);
 }
 

@@ -85,6 +85,9 @@ describe('lesson duration and price display', () => {
       showPricesButton?.click();
     });
 
+    const hourCard = container.querySelector<HTMLElement>('[data-lesson-id="hour"]');
+    expect(hourCard?.style.getPropertyValue('--lesson-height')).toBe('100%');
+
     const longCard = container.querySelector<HTMLElement>('[data-lesson-id="long"]');
     expect(longCard?.style.getPropertyValue('--lesson-height')).toBe('150%');
     expect(longCard?.textContent).toContain('12:30–14:00');
