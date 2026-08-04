@@ -227,6 +227,9 @@ export async function removeLessons(lessonIds: string[]): Promise<void> {
 }
 
 function readLocalLessons() {
+  let normalizedLessons: Lesson[];
+  let needsMigration = false;
+
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (!stored) {
@@ -234,8 +237,7 @@ function readLocalLessons() {
     }
 
     const students = readLocalStudents();
-    let needsMigration = false;
-    const normalizedLessons = (JSON.parse(stored) as Array<Partial<Lesson>>).map((storedLesson) => {
+    normalizedLessons = (JSON.parse(stored) as Array<Partial<Lesson>>).map((storedLesson) => {
       const matchedStudent = students.find((student) =>
         student.subject === storedLesson.subject && formatStudentName(student) === storedLesson.student,
       );
@@ -258,15 +260,15 @@ function readLocalLessons() {
 
       return normalizedLesson;
     });
-
-    if (needsMigration) {
-      writeLocalLessons(normalizedLessons);
-    }
-
-    return normalizedLessons;
   } catch {
     return INITIAL_LESSONS;
   }
+
+  if (needsMigration) {
+    writeLocalLessons(normalizedLessons);
+  }
+
+  return normalizedLessons;
 }
 
 function writeLocalLessons(lessons: Lesson[]) {

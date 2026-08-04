@@ -64,6 +64,17 @@ it('persists a legacy price snapshot before the matching student is removed', as
   ]);
 });
 
+it('rejects when persisting a normalized legacy lesson fails', async () => {
+  const writeError = new DOMException('Quota exceeded', 'QuotaExceededError');
+  localStorage.setItem.mockImplementation((key: string) => {
+    if (key === LESSONS_KEY) {
+      throw writeError;
+    }
+  });
+
+  await expect(loadLessons()).rejects.toBe(writeError);
+});
+
 it('keeps a zero fixed-price snapshot instead of replacing it with the current tariff', async () => {
   localStorage.getItem.mockImplementation((key: string) => {
     if (key === LESSONS_KEY) {
