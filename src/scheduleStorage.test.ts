@@ -145,4 +145,43 @@ describe('scheduleStorage online lesson operations', () => {
     expect(upsert).toHaveBeenCalledOnce();
     expect(deleteFrom).not.toHaveBeenCalled();
   });
+
+  it('normalizes invalid runtime values in a single online save payload', async () => {
+    const single = vi.fn().mockResolvedValue({
+      data: {
+        id: 'invalid', student: 'Маша', subject: 'english', lesson_date: '2026-08-10',
+        lesson_time: '15:30', duration_minutes: 60, base_price_kopecks: 0, note: '',
+      },
+      error: null,
+    });
+    const select = vi.fn(() => ({ single }));
+    const upsert = vi.fn(() => ({ select }));
+    supabaseMocks.from.mockReturnValue({ upsert });
+
+    await saveLesson({
+      id: 'invalid', student: 'Маша', subject: 'english', date: '2026-08-10', time: '15:30',
+      durationMinutes: 45, basePriceKopecks: -10.5, note: '',
+    } as unknown as Parameters<typeof saveLesson>[0]);
+
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
+      duration_minutes: 60,
+      base_price_kopecks: 0,
+    }), { onConflict: 'id' });
+  });
+
+  it('normalizes invalid runtime values in a batch online save payload', async () => {
+    const select = vi.fn().mockResolvedValue({ data: [], error: null });
+    const upsert = vi.fn(() => ({ select }));
+    supabaseMocks.from.mockReturnValue({ upsert });
+
+    await saveLessons([{
+      id: 'invalid-batch', student: 'Маша', subject: 'english', date: '2026-08-10', time: '15:30',
+      durationMinutes: 120, basePriceKopecks: 32_500.6, note: '',
+    } as unknown as Parameters<typeof saveLesson>[0]]);
+
+    expect(upsert).toHaveBeenCalledWith([expect.objectContaining({
+      duration_minutes: 60,
+      base_price_kopecks: 32_501,
+    })], { onConflict: 'id' });
+  });
 });

@@ -151,19 +151,21 @@ export async function loadLessons(): Promise<Lesson[]> {
 }
 
 export async function saveLesson(lesson: Lesson): Promise<Lesson> {
+  const lessonToSave = normalizeLesson(lesson);
+
   if (!supabase) {
     const lessons = readLocalLessons();
     const nextLessons = sortLessons([
-      ...lessons.filter((item) => item.id !== lesson.id),
-      lesson,
+      ...lessons.filter((item) => item.id !== lessonToSave.id),
+      lessonToSave,
     ]);
     writeLocalLessons(nextLessons);
-    return lesson;
+    return lessonToSave;
   }
 
   const { data, error } = await supabase
     .from('lessons')
-    .upsert(lessonToRow(lesson), { onConflict: 'id' })
+    .upsert(lessonToRow(lessonToSave), { onConflict: 'id' })
     .select(LESSON_SELECT)
     .single();
 
@@ -175,20 +177,22 @@ export async function saveLesson(lesson: Lesson): Promise<Lesson> {
 }
 
 export async function saveLessons(lessonsToSave: Lesson[]): Promise<Lesson[]> {
+  const normalizedLessons = lessonsToSave.map(normalizeLesson);
+
   if (!supabase) {
     const lessons = readLocalLessons();
-    const ids = new Set(lessonsToSave.map((lesson) => lesson.id));
+    const ids = new Set(normalizedLessons.map((lesson) => lesson.id));
     const nextLessons = sortLessons([
       ...lessons.filter((lesson) => !ids.has(lesson.id)),
-      ...lessonsToSave,
+      ...normalizedLessons,
     ]);
     writeLocalLessons(nextLessons);
-    return lessonsToSave;
+    return normalizedLessons;
   }
 
   const { data, error } = await supabase
     .from('lessons')
-    .upsert(lessonsToSave.map(lessonToRow), { onConflict: 'id' })
+    .upsert(normalizedLessons.map(lessonToRow), { onConflict: 'id' })
     .select(LESSON_SELECT);
 
   if (error) {
@@ -235,13 +239,13 @@ function readLocalLessons() {
         student.subject === storedLesson.subject && formatStudentName(student) === storedLesson.student,
       );
 
-      return {
+      return normalizeLesson({
         ...storedLesson,
-        durationMinutes: storedLesson.durationMinutes === 90 ? 90 : 60,
+        durationMinutes: storedLesson.durationMinutes as Lesson['durationMinutes'],
         basePriceKopecks: Number.isFinite(storedLesson.basePriceKopecks)
-          ? Math.max(0, Math.round(storedLesson.basePriceKopecks as number))
+          ? storedLesson.basePriceKopecks as number
           : (matchedStudent?.pricePerLesson ?? 0) * 100,
-      } as Lesson;
+      } as Lesson);
     });
   } catch {
     return INITIAL_LESSONS;
@@ -249,7 +253,7 @@ function readLocalLessons() {
 }
 
 function writeLocalLessons(lessons: Lesson[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(sortLessons(lessons)));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(sortLessons(lessons.map(normalizeLesson))));
 }
 
 function readLocalStudents() {
@@ -266,15 +270,17 @@ function writeLocalStudents(students: Student[]) {
 }
 
 function lessonToRow(lesson: Lesson) {
+  const normalizedLesson = normalizeLesson(lesson);
+
   return {
-    id: lesson.id,
-    student: lesson.student,
-    subject: lesson.subject,
-    lesson_date: lesson.date,
-    lesson_time: lesson.time,
-    duration_minutes: lesson.durationMinutes,
-    base_price_kopecks: lesson.basePriceKopecks,
-    note: lesson.note,
+    id: normalizedLesson.id,
+    student: normalizedLesson.student,
+    subject: normalizedLesson.subject,
+    lesson_date: normalizedLesson.date,
+    lesson_time: normalizedLesson.time,
+    duration_minutes: normalizedLesson.durationMinutes,
+    base_price_kopecks: normalizedLesson.basePriceKopecks,
+    note: normalizedLesson.note,
   };
 }
 
@@ -289,15 +295,23 @@ function studentToRow(student: Student) {
 }
 
 function rowToLesson(row: LessonRow): Lesson {
-  return {
+  return normalizeLesson({
     id: row.id,
     student: row.student,
     subject: row.subject,
     date: row.lesson_date,
     time: row.lesson_time.slice(0, 5),
-    durationMinutes: row.duration_minutes === 90 ? 90 : 60,
-    basePriceKopecks: Math.max(0, Math.round(Number(row.base_price_kopecks) || 0)),
+    durationMinutes: row.duration_minutes as Lesson['durationMinutes'],
+    basePriceKopecks: row.base_price_kopecks as number,
     note: row.note ?? '',
+  });
+}
+
+function normalizeLesson(lesson: Lesson): Lesson {
+  return {
+    ...lesson,
+    durationMinutes: lesson.durationMinutes === 90 ? 90 : 60,
+    basePriceKopecks: Math.max(0, Math.round(Number(lesson.basePriceKopecks) || 0)),
   };
 }
 

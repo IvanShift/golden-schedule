@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('./supabaseClient', () => ({ supabase: null }));
 
-import { loadLessons, saveLesson } from './scheduleStorage';
+import { loadLessons, saveLesson, saveLessons } from './scheduleStorage';
 
 const LESSONS_KEY = 'tutor-scheduler-lessons-v1';
 const STUDENTS_KEY = 'tutor-scheduler-students-v1';
@@ -82,5 +82,29 @@ it('keeps a different local lesson that shares the edited lesson slot', async ()
   expect(persisted).toEqual(expect.arrayContaining([
     expect.objectContaining({ id: 'keep-me' }),
     expect.objectContaining({ id: 'edited' }),
+  ]));
+});
+
+it('normalizes invalid runtime values before a single local save is returned and persisted', async () => {
+  const saved = await saveLesson({
+    id: 'invalid-local', student: 'Маша', subject: 'english', date: '2026-08-10', time: '15:30',
+    durationMinutes: 45, basePriceKopecks: -10.5, note: '',
+  } as unknown as Parameters<typeof saveLesson>[0]);
+
+  expect(saved).toEqual(expect.objectContaining({ durationMinutes: 60, basePriceKopecks: 0 }));
+  expect(JSON.parse(localStorage.setItem.mock.calls[0][1])).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: 'invalid-local', durationMinutes: 60, basePriceKopecks: 0 }),
+  ]));
+});
+
+it('normalizes invalid runtime values before a batch local save is returned and persisted', async () => {
+  const saved = await saveLessons([{
+    id: 'invalid-local-batch', student: 'Маша', subject: 'english', date: '2026-08-10', time: '15:30',
+    durationMinutes: 120, basePriceKopecks: 32_500.6, note: '',
+  } as unknown as Parameters<typeof saveLesson>[0]]);
+
+  expect(saved).toEqual([expect.objectContaining({ durationMinutes: 60, basePriceKopecks: 32_501 })]);
+  expect(JSON.parse(localStorage.setItem.mock.calls[0][1])).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: 'invalid-local-batch', durationMinutes: 60, basePriceKopecks: 32_501 }),
   ]));
 });
