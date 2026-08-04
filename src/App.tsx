@@ -1075,7 +1075,7 @@ export function App() {
                   <input
                     type="number"
                     min="0"
-                    step="50"
+                    step="25"
                     value={studentDraft.pricePerLesson}
                     onChange={(event) => setStudentDraft({ ...studentDraft, pricePerLesson: normalizePrice(event.target.value) })}
                   />
@@ -1102,7 +1102,7 @@ export function App() {
                             <input
                               type="number"
                               min="0"
-                              step="50"
+                              step="25"
                               value={student.pricePerLesson}
                               disabled={!isEditor}
                               onChange={(event) => {
