@@ -500,7 +500,7 @@ p {
 
 .lesson-card {
   width: calc(100% - 20px);
-  height: calc(100% - 8px);
+  height: calc(var(--lesson-height, 100%) - 8px);
   min-height: 0;
   position: absolute;
   top: calc(var(--lesson-offset, 0%) + 4px);

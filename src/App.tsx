@@ -16,7 +16,7 @@ import {
 } from './scheduleStorage';
 import { supabase } from './supabaseClient';
 import { canEdit, loadCurrentAccessLevel, type AccessLevel } from './accessControl';
-import { findLessonConflicts, isLessonWithinSchedule } from './lessonRules';
+import { findLessonConflicts, formatPriceKopecks, getLessonEndTime, getLessonTotalPriceKopecks, isLessonWithinSchedule } from './lessonRules';
 
 const dayFormatter = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' });
 const dateFormatter = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit' });
@@ -26,10 +26,6 @@ const fullDateFormatter = new Intl.DateTimeFormat('ru-RU', {
   month: 'long',
   year: 'numeric',
 });
-const priceFormatter = new Intl.NumberFormat('ru-RU', {
-  maximumFractionDigits: 0,
-});
-
 const DISPLAY_HOURS = Array.from({ length: 12 }, (_, index) => index + 9);
 const HOUR_OPTIONS = DISPLAY_HOURS.map((hour) => String(hour).padStart(2, '0'));
 const MINUTE_OPTIONS = Array.from({ length: 12 }, (_, index) => String(index * 5).padStart(2, '0'));
@@ -106,10 +102,6 @@ function createEmptyStudent(): DraftStudent {
 
 function formatStudentName(student: Student | DraftStudent) {
   return [student.firstName.trim(), student.lastName.trim()].filter(Boolean).join(' ');
-}
-
-function formatPrice(price: number) {
-  return `${priceFormatter.format(price)} моры`;
 }
 
 function getStudentLessonKey(subject: Subject, studentName: string) {
@@ -332,13 +324,9 @@ export function App() {
     );
   }, [students]);
 
-  const lessonPricesByStudent = useMemo(() => {
-    return new Map(students.map((student) => [getStudentLessonKey(student.subject, formatStudentName(student)), student.pricePerLesson]));
-  }, [students]);
-
-  const currentWeekLessonsTotal = useMemo(
-    () => currentWeekLessons.reduce((total, lesson) => total + (lessonPricesByStudent.get(getStudentLessonKey(lesson.subject, lesson.student)) ?? 0), 0),
-    [currentWeekLessons, lessonPricesByStudent],
+  const currentWeekLessonsTotalKopecks = useMemo(
+    () => currentWeekLessons.reduce((total, lesson) => total + getLessonTotalPriceKopecks(lesson), 0),
+    [currentWeekLessons],
   );
 
   const studentOptions = useMemo(() => {
@@ -349,10 +337,6 @@ export function App() {
     const subjectStudents = studentsBySubject[draft.subject].map(formatStudentName);
     return draft.student && !subjectStudents.includes(draft.student) ? [draft.student, ...subjectStudents] : subjectStudents;
   }, [draft, studentsBySubject]);
-
-  function getLessonPrice(lesson: Lesson) {
-    return lessonPricesByStudent.get(getStudentLessonKey(lesson.subject, lesson.student)) ?? 0;
-  }
 
   function getStudentBasePriceKopecks(subject: Subject, studentName: string) {
     const selectedStudent = students.find(
@@ -846,10 +830,10 @@ export function App() {
           </header>
 
           <section className="calendar-toolbar" aria-label="Текущая неделя">
-            <div>
+            <div className="week-summary">
               <strong>{currentWeekLabel}</strong>
               <span>{currentWeekLessonsCount} занятий</span>
-              {showPrices && <span>{formatPrice(currentWeekLessonsTotal)}</span>}
+              {showPrices && <span>{formatPriceKopecks(currentWeekLessonsTotalKopecks)}</span>}
               <span>{currentWeekStudentsCount} адептов</span>
             </div>
             <div className="storage-status" data-mode={scheduleStorageMode}>
@@ -913,9 +897,13 @@ export function App() {
                             {slotLessons.map((lesson) => (
                               <article
                                 className={`lesson-card subject-${lesson.subject}`}
+                                data-lesson-id={lesson.id}
                                 draggable={isEditor && !isSaving}
                                 key={lesson.id}
-                                style={{ '--lesson-offset': `${(getMinuteOffset(lesson.time) / 60) * 100}%` } as CSSProperties}
+                                style={{
+                                  '--lesson-offset': `${(getMinuteOffset(lesson.time) / 60) * 100}%`,
+                                  '--lesson-height': `${(lesson.durationMinutes / 60) * 100}%`,
+                                } as CSSProperties}
                                 onClick={(event) => {
                                   event.stopPropagation();
                                   if (isEditor) {
@@ -931,10 +919,10 @@ export function App() {
                                 onDragEnd={() => setDraggedLessonId(null)}
                               >
                                 <span>
-                                  {SUBJECT_LABELS[lesson.subject]} · {lesson.time}
+                                  {SUBJECT_LABELS[lesson.subject]} · {lesson.time}–{getLessonEndTime(lesson)}
                                 </span>
                                 <strong>{lesson.student}</strong>
-                                {showPrices && getLessonPrice(lesson) > 0 && <small className="lesson-price">{formatPrice(getLessonPrice(lesson))}</small>}
+                                {showPrices && <small className="lesson-price">{formatPriceKopecks(getLessonTotalPriceKopecks(lesson))}</small>}
                                 {lesson.note && <small>{lesson.note}</small>}
                               </article>
                             ))}
