@@ -308,10 +308,12 @@ function rowToLesson(row: LessonRow): Lesson {
 }
 
 function normalizeLesson(lesson: Lesson): Lesson {
+  const price = Number(lesson.basePriceKopecks);
+
   return {
     ...lesson,
     durationMinutes: lesson.durationMinutes === 90 ? 90 : 60,
-    basePriceKopecks: Math.max(0, Math.round(Number(lesson.basePriceKopecks) || 0)),
+    basePriceKopecks: Number.isFinite(price) ? Math.max(0, Math.round(price)) : 0,
   };
 }
 

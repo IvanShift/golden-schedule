@@ -184,4 +184,19 @@ describe('scheduleStorage online lesson operations', () => {
       base_price_kopecks: 32_501,
     })], { onConflict: 'id' });
   });
+
+  it('converts a string Infinity runtime price to zero in an online save payload', async () => {
+    const select = vi.fn().mockResolvedValue({ data: [], error: null });
+    const upsert = vi.fn(() => ({ select }));
+    supabaseMocks.from.mockReturnValue({ upsert });
+
+    await saveLessons([{
+      id: 'infinite-online', student: 'Маша', subject: 'english', date: '2026-08-10', time: '15:30',
+      durationMinutes: 60, basePriceKopecks: 'Infinity', note: '',
+    } as unknown as Parameters<typeof saveLesson>[0]]);
+
+    expect(upsert).toHaveBeenCalledWith([expect.objectContaining({
+      base_price_kopecks: 0,
+    })], { onConflict: 'id' });
+  });
 });

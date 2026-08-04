@@ -108,3 +108,15 @@ it('normalizes invalid runtime values before a batch local save is returned and 
     expect.objectContaining({ id: 'invalid-local-batch', durationMinutes: 60, basePriceKopecks: 32_501 }),
   ]));
 });
+
+it('converts an infinite runtime price to zero before a local save is returned and persisted', async () => {
+  const saved = await saveLesson({
+    id: 'infinite-local', student: 'Маша', subject: 'english', date: '2026-08-10', time: '15:30',
+    durationMinutes: 60, basePriceKopecks: Infinity, note: '',
+  } as unknown as Parameters<typeof saveLesson>[0]);
+
+  expect(saved).toEqual(expect.objectContaining({ basePriceKopecks: 0 }));
+  expect(JSON.parse(localStorage.setItem.mock.calls[0][1])).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: 'infinite-local', basePriceKopecks: 0 }),
+  ]));
+});
