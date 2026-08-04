@@ -10,16 +10,17 @@ import {
   removeLesson,
   removeLessons,
   removeStudent,
-  saveLesson as saveLessonToStorage,
   saveLessons,
   saveStudent as saveStudentToStorage,
   scheduleStorageMode,
 } from './scheduleStorage';
 import { supabase } from './supabaseClient';
 import { canEdit, loadCurrentAccessLevel, type AccessLevel } from './accessControl';
+import { findLessonConflicts, isLessonWithinSchedule } from './lessonRules';
 
 const dayFormatter = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' });
 const dateFormatter = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit' });
+const conflictDateFormatter = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const fullDateFormatter = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric',
   month: 'long',
@@ -120,6 +121,25 @@ function normalizePrice(price: unknown) {
   return Number.isFinite(normalizedPrice) && normalizedPrice > 0 ? Math.round(normalizedPrice) : 0;
 }
 
+function getLessonPersistenceError(error: unknown, fallback: string) {
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+        ? error.message
+        : String(error);
+
+  if (message.includes('lesson_out_of_bounds')) {
+    return 'Урок должен закончиться не позднее 21:00.';
+  }
+
+  if (message.includes('lesson_time_conflict')) {
+    return 'В это время уже есть другой урок.';
+  }
+
+  return fallback;
+}
+
 function sortLessons(lessons: Lesson[]) {
   return [...lessons].sort((first, second) => `${first.date}${first.time}`.localeCompare(`${second.date}${second.time}`));
 }
@@ -169,6 +189,7 @@ export function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
+  const [lessonEditorError, setLessonEditorError] = useState('');
   const isEditor = canEdit(accessLevel);
 
   async function refreshLessons() {
@@ -333,6 +354,13 @@ export function App() {
     return lessonPricesByStudent.get(getStudentLessonKey(lesson.subject, lesson.student)) ?? 0;
   }
 
+  function getStudentBasePriceKopecks(subject: Subject, studentName: string) {
+    const selectedStudent = students.find(
+      (student) => student.subject === subject && formatStudentName(student) === studentName,
+    );
+    return selectedStudent ? normalizePrice(selectedStudent.pricePerLesson) * 100 : 0;
+  }
+
   function openEditor(date: string, time: string) {
     if (!isEditor) {
       return;
@@ -341,11 +369,13 @@ export function App() {
     const existingLesson = lessons.find((lesson) => lesson.date === date && lesson.time === time);
     setDraft(existingLesson ?? createEmptyLesson(date, time));
     setLessonRepeatMode('single');
+    setLessonEditorError('');
   }
 
   function closeEditor() {
     setDraft(null);
     setLessonRepeatMode('single');
+    setLessonEditorError('');
   }
 
   function updateDraftSubject(subject: Subject) {
@@ -353,11 +383,23 @@ export function App() {
       return;
     }
 
-    const subjectStudents = studentsBySubject[subject].map(formatStudentName);
     setDraft({
       ...draft,
       subject,
-      student: subjectStudents.includes(draft.student) ? draft.student : '',
+      student: '',
+      basePriceKopecks: 0,
+    });
+  }
+
+  function updateDraftStudent(student: string) {
+    if (!draft) {
+      return;
+    }
+
+    setDraft({
+      ...draft,
+      student,
+      basePriceKopecks: getStudentBasePriceKopecks(draft.subject, student),
     });
   }
 
@@ -436,6 +478,21 @@ export function App() {
             },
           ];
 
+    if (normalizedLessons.some((lesson) => !isLessonWithinSchedule(lesson))) {
+      setLessonEditorError('Урок должен закончиться не позднее 21:00.');
+      return;
+    }
+
+    const conflicts = findLessonConflicts(normalizedLessons, lessons);
+    if (conflicts.length) {
+      const conflictingSlots = [...new Set(conflicts.map((conflict) => {
+        const date = conflictDateFormatter.format(new Date(`${conflict.date}T12:00:00`));
+        return `${date} ${conflict.time}`;
+      }))];
+      setLessonEditorError(`Конфликт времени: ${conflictingSlots.join(', ')}.`);
+      return;
+    }
+
     const changedLessonIds = new Set(normalizedLessons.map((lesson) => lesson.id));
     const changedSlots = new Set(normalizedLessons.map((lesson) => `${lesson.date}-${lesson.time}`));
 
@@ -451,13 +508,11 @@ export function App() {
     closeEditor();
 
     try {
-      for (const lesson of normalizedLessons) {
-        await saveLessonToStorage(lesson);
-      }
+      await saveLessons(normalizedLessons);
       await refreshLessons();
-    } catch {
+    } catch (error) {
       setLessons(previousLessons);
-      setStatusMessage('Не удалось сохранить урок. Попробуй еще раз.');
+      setStatusMessage(getLessonPersistenceError(error, 'Не удалось сохранить урок. Попробуй еще раз.'));
     } finally {
       setIsSaving(false);
     }
@@ -629,24 +684,27 @@ export function App() {
     }
 
     const movedLesson = lessons.find((lesson) => lesson.id === lessonId);
-    const targetLesson = lessons.find((lesson) => lesson.id !== lessonId && lesson.date === date && lesson.time === time);
 
     if (!movedLesson || (movedLesson.date === date && movedLesson.time === time)) {
       return;
     }
 
-    const changedLessons = targetLesson
-      ? [
-          { ...movedLesson, date, time },
-          { ...targetLesson, date: movedLesson.date, time: movedLesson.time },
-        ]
-      : [{ ...movedLesson, date, time }];
+    const candidate = { ...movedLesson, date, time };
+
+    if (!isLessonWithinSchedule(candidate)) {
+      setStatusMessage('Урок должен закончиться не позднее 21:00.');
+      return;
+    }
+
+    if (findLessonConflicts([candidate], lessons).length) {
+      setStatusMessage('В это время уже есть другой урок.');
+      return;
+    }
 
     const previousLessons = lessons;
-    const changedLessonIds = new Set(changedLessons.map((lesson) => lesson.id));
     const optimisticLessons = sortLessons([
-      ...lessons.filter((lesson) => !changedLessonIds.has(lesson.id)),
-      ...changedLessons,
+      ...lessons.filter((lesson) => lesson.id !== candidate.id),
+      candidate,
     ]);
 
     setLessons(optimisticLessons);
@@ -654,11 +712,11 @@ export function App() {
     setStatusMessage('');
 
     try {
-      await saveLessons(changedLessons);
+      await saveLessons([candidate]);
       await refreshLessons();
-    } catch {
+    } catch (error) {
       setLessons(previousLessons);
-      setStatusMessage('Не удалось перенести урок. Попробуй еще раз.');
+      setStatusMessage(getLessonPersistenceError(error, 'Не удалось перенести урок. Попробуй еще раз.'));
     } finally {
       setIsSaving(false);
     }
@@ -925,7 +983,7 @@ export function App() {
 
             <label>
               Адепт
-              <select value={draft.student} onChange={(event) => setDraft({ ...draft, student: event.target.value })} required>
+              <select value={draft.student} onChange={(event) => updateDraftStudent(event.target.value)} required>
                 <option value="" disabled>
                   Выбери адепта
                 </option>
@@ -941,6 +999,24 @@ export function App() {
                 Добавить адепта
               </button>
             )}
+
+            <fieldset className="duration-fieldset">
+              <legend>Длительность</legend>
+              <div className="segmented-control">
+                {([60, 90] as const).map((durationMinutes) => (
+                  <label className={draft.durationMinutes === durationMinutes ? 'is-active' : ''} key={durationMinutes}>
+                    <input
+                      type="radio"
+                      name="lesson-duration"
+                      value={durationMinutes}
+                      checked={draft.durationMinutes === durationMinutes}
+                      onChange={() => setDraft({ ...draft, durationMinutes })}
+                    />
+                    {durationMinutes === 60 ? '1 час' : '1,5 часа'}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
 
             {!draft.id && (
               <fieldset className="repeat-fieldset">
@@ -1011,6 +1087,8 @@ export function App() {
                 rows={3}
               />
             </label>
+
+            {lessonEditorError && <p className="auth-error lesson-editor-error">{lessonEditorError}</p>}
 
             <footer>
               {draft.id && (
