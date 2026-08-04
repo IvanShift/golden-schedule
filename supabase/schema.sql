@@ -6,6 +6,8 @@ create table if not exists public.lessons (
   subject text not null check (subject in ('english', 'physics')),
   lesson_date date not null,
   lesson_time time not null,
+  duration_minutes smallint not null default 60,
+  base_price_kopecks integer not null default 0,
   note text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -23,6 +25,69 @@ create table if not exists public.students (
 
 alter table public.students
 add column if not exists price_per_lesson integer not null default 0;
+
+do $$
+declare
+  has_duration_minutes boolean;
+  has_base_price_kopecks boolean;
+begin
+  select exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'lessons'
+      and column_name = 'duration_minutes'
+  ) into has_duration_minutes;
+
+  select exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'lessons'
+      and column_name = 'base_price_kopecks'
+  ) into has_base_price_kopecks;
+
+  if not has_duration_minutes then
+    alter table public.lessons
+    add column duration_minutes smallint not null default 60;
+  end if;
+
+  if not has_base_price_kopecks then
+    alter table public.lessons
+    add column base_price_kopecks integer;
+
+    update public.lessons as lesson
+    set base_price_kopecks = student.price_per_lesson * 100
+    from public.students as student
+    where student.subject = lesson.subject
+      and trim(concat_ws(' ', student.first_name, student.last_name)) = trim(lesson.student);
+
+    update public.lessons
+    set base_price_kopecks = 0
+    where base_price_kopecks is null;
+
+    alter table public.lessons
+    alter column base_price_kopecks set default 0;
+
+    alter table public.lessons
+    alter column base_price_kopecks set not null;
+  end if;
+end;
+$$;
+
+alter table public.lessons
+drop constraint if exists lessons_duration_minutes_check;
+
+alter table public.lessons
+add constraint lessons_duration_minutes_check
+check (duration_minutes in (60, 90));
+
+alter table public.lessons
+drop constraint if exists lessons_base_price_kopecks_check;
+
+alter table public.lessons
+add constraint lessons_base_price_kopecks_check
+check (base_price_kopecks >= 0);
 
 create unique index if not exists students_subject_name_unique
 on public.students (subject, first_name, last_name);
@@ -81,7 +146,45 @@ begin
 end;
 $$;
 
+create or replace function public.validate_lesson_interval()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  lesson_start timestamp;
+  lesson_end timestamp;
+begin
+  -- A single key gives every row in concurrent multi-row writes the same lock order.
+  perform pg_advisory_xact_lock(
+    hashtextextended('public.lessons.interval_validation', 0)
+  );
+
+  lesson_start := new.lesson_date + new.lesson_time;
+  lesson_end := lesson_start + make_interval(mins => new.duration_minutes);
+
+  if lesson_end > new.lesson_date + time '21:00' then
+    raise exception using errcode = 'P0001', message = 'lesson_out_of_bounds';
+  end if;
+
+  if exists (
+    select 1
+    from public.lessons as existing
+    where existing.lesson_date = new.lesson_date
+      and existing.id <> new.id
+      and lesson_start < existing.lesson_date + existing.lesson_time
+        + make_interval(mins => existing.duration_minutes)
+      and existing.lesson_date + existing.lesson_time < lesson_end
+  ) then
+    raise exception using errcode = '23P01', message = 'lesson_time_conflict';
+  end if;
+
+  return new;
+end;
+$$;
+
 drop trigger if exists lessons_set_updated_at on public.lessons;
+drop trigger if exists lessons_validate_interval on public.lessons;
 drop trigger if exists students_set_updated_at on public.students;
 drop trigger if exists user_roles_set_updated_at on public.user_roles;
 
@@ -89,6 +192,12 @@ create trigger lessons_set_updated_at
 before update on public.lessons
 for each row
 execute function public.set_updated_at();
+
+create trigger lessons_validate_interval
+before insert or update of lesson_date, lesson_time, duration_minutes
+on public.lessons
+for each row
+execute function public.validate_lesson_interval();
 
 create trigger students_set_updated_at
 before update on public.students

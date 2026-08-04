@@ -1,6 +1,6 @@
 # Tutor Scheduler
 
-Онлайн-расписание для репетитора. Уроки фиксированные по одному часу, вход выполняется через Supabase Auth.
+Онлайн-расписание для репетитора. Уроки длятся 60 или 90 минут, вход выполняется через Supabase Auth.
 
 ## Локальный запуск
 
@@ -29,6 +29,24 @@ VITE_SUPABASE_ANON_KEY=...
 ```
 
 После перезапуска dev-сервера приложение перейдет из локального режима в онлайн-сохранение.
+
+Для существующего проекта перед публикацией обновлённого клиента повторно выполни актуальный `supabase/schema.sql` в SQL Editor. Скрипт идемпотентно добавит длительность и зафиксированную цену старым урокам, а повторный запуск не перезапишет уже сохранённые цены.
+
+После применения схемы проверь распределение длительности и цены read-only запросом:
+
+```sql
+select duration_minutes, base_price_kopecks, count(*)
+from public.lessons
+group by duration_minutes, base_price_kopecks;
+```
+
+Затем проверь, нет ли в существующих данных уроков, выходящих за 21:00:
+
+```sql
+select id, lesson_date, lesson_time, duration_minutes
+from public.lessons
+where lesson_date + lesson_time + make_interval(mins => duration_minutes) > lesson_date + time '21:00';
+```
 
 ## Авторизация
 
