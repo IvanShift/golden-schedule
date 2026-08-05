@@ -125,13 +125,18 @@ describe('WorkspaceFrame', () => {
     expect(Number(viewport?.style.getPropertyValue('--workspace-content-height').replace('px', ''))).toBeCloseTo(1400 * scale, 6);
   });
 
-  it('anchors the scaled desktop content and character to their intended origins', () => {
+  it('transforms only the schedule and independently anchors the character', () => {
+    const characterCanvasRule = styles.match(/\.workspace-character-canvas\s*\{([^}]*)\}/s)?.[1] ?? '';
+
+    expect(styles).toMatch(/\.workspace-size-reserver\s*\{[^}]*margin:\s*0\s*;/s);
     expect(styles).toMatch(/\.workspace-content-canvas\s*\{[^}]*transform:\s*scale\(var\(--workspace-scale\)\)/s);
-    expect(styles).toMatch(/\.workspace-character-frame\s*\{[^}]*position:\s*fixed[^}]*bottom:\s*0/s);
-    expect(styles).toMatch(/\.workspace-character-canvas\s*\{[^}]*transform:\s*scale\(var\(--workspace-scale\)\)[^}]*transform-origin:\s*bottom left/s);
     expect(styles).toMatch(
-      /\.workspace-character\s*\{[^}]*right:\s*16px[^}]*bottom:\s*0[^}]*width:\s*430px[^}]*height:\s*1052px/s,
+      /\.workspace-character-frame\s*\{[^}]*position:\s*fixed[^}]*right:\s*16px[^}]*bottom:\s*0[^}]*width:\s*var\(--workspace-character-width\)[^}]*height:\s*var\(--workspace-character-height\)[^}]*pointer-events:\s*none/s,
     );
-    expect(styles).toMatch(/\.workspace-character-frame\s*\{[^}]*pointer-events:\s*none/s);
+    expect(characterCanvasRule).toMatch(/width:\s*100%/);
+    expect(characterCanvasRule).toMatch(/height:\s*100%/);
+    expect(characterCanvasRule).not.toMatch(/transform:\s*scale/);
+    expect(styles).toMatch(/\.workspace-character\s*\{[^}]*width:\s*100%[^}]*height:\s*100%/s);
+    expect(styles).toMatch(/\.workspace-character img\s*\{[^}]*object-fit:\s*contain[^}]*object-position:\s*50% 100%/s);
   });
 });
