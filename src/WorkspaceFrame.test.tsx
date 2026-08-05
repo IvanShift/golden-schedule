@@ -62,25 +62,32 @@ describe('WorkspaceFrame', () => {
     vi.restoreAllMocks();
   });
 
-  it('publishes the 1920x1080 desktop scale and scaled dimensions', async () => {
+  it('publishes independent schedule and character dimensions', async () => {
     setViewport(1920, 1080);
     await renderFrame();
 
     const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
     expect(viewport?.dataset.workspaceMode).toBe('desktop');
-    expect(viewport?.style.getPropertyValue('--workspace-scale')).toBe('1');
-    expect(viewport?.style.getPropertyValue('--workspace-scaled-width')).toBe('1920px');
-    expect(viewport?.style.getPropertyValue('--workspace-scaled-height')).toBe('1080px');
+    expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(0.957067662, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-scaled-width').replace('px', ''))).toBeCloseTo(1385.833975, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-scaled-height').replace('px', ''))).toBeCloseTo(1033.633075, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-character-width').replace('px', ''))).toBeCloseTo(502.166025, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-character-height').replace('px', ''))).toBeCloseTo(1056, 6);
   });
 
-  it('updates the shared scale after resize', async () => {
+  it('changes only the schedule scale on a width-only resize', async () => {
     setViewport(1920, 1080);
     await renderFrame();
-    setViewport(1366, 768);
+    const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
+    const initialCharacterWidth = viewport?.style.getPropertyValue('--workspace-character-width');
+    const initialCharacterHeight = viewport?.style.getPropertyValue('--workspace-character-height');
+
+    setViewport(1600, 1080);
     await act(async () => window.dispatchEvent(new Event('resize')));
 
-    const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
-    expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(768 / 1080, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(0.736073187, 6);
+    expect(viewport?.style.getPropertyValue('--workspace-character-width')).toBe(initialCharacterWidth);
+    expect(viewport?.style.getPropertyValue('--workspace-character-height')).toBe(initialCharacterHeight);
   });
 
   it('uses the unscaled mobile structure at 900px', async () => {
@@ -114,8 +121,8 @@ describe('WorkspaceFrame', () => {
     await act(async () => ControllableResizeObserver.instances[0].trigger());
 
     const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
-    const scale = 768 / 1080;
-    expect(viewport?.style.getPropertyValue('--workspace-content-height')).toBe(`${1400 * scale}px`);
+    const scale = 0.6769345369169509;
+    expect(Number(viewport?.style.getPropertyValue('--workspace-content-height').replace('px', ''))).toBeCloseTo(1400 * scale, 6);
   });
 
   it('anchors the scaled desktop content and character to their intended origins', () => {

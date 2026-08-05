@@ -6,7 +6,8 @@ import {
   useState,
 } from 'react';
 import {
-  calculateWorkspaceScale,
+  calculateDesktopWorkspaceLayout,
+  type DesktopWorkspaceLayout,
   isDesktopWorkspace,
   REFERENCE_WORKSPACE_HEIGHT,
   REFERENCE_WORKSPACE_WIDTH,
@@ -23,9 +24,22 @@ export type WorkspaceFrameProps = PropsWithChildren<{
 }>;
 
 type WorkspaceStyle = CSSProperties & Record<
-  '--workspace-scale' | '--workspace-scaled-width' | '--workspace-scaled-height' | '--workspace-content-height',
+  | '--workspace-scale'
+  | '--workspace-scaled-width'
+  | '--workspace-scaled-height'
+  | '--workspace-content-height'
+  | '--workspace-character-width'
+  | '--workspace-character-height',
   string
 >;
+
+const MOBILE_WORKSPACE_LAYOUT: DesktopWorkspaceLayout = {
+  scheduleScale: 1,
+  scheduleWidth: REFERENCE_WORKSPACE_WIDTH,
+  scheduleHeight: REFERENCE_WORKSPACE_HEIGHT,
+  characterWidth: 0,
+  characterHeight: 0,
+};
 
 export function WorkspaceFrame({
   children,
@@ -61,15 +75,17 @@ export function WorkspaceFrame({
   }, []);
 
   const desktop = isDesktopWorkspace(viewport.width);
-  const scale = desktop ? calculateWorkspaceScale(viewport.width, viewport.height) : 1;
-  const scaledWidth = REFERENCE_WORKSPACE_WIDTH * scale;
-  const scaledHeight = REFERENCE_WORKSPACE_HEIGHT * scale;
-  const scaledContentHeight = logicalContentHeight * scale;
+  const layout = desktop
+    ? calculateDesktopWorkspaceLayout(viewport.width, viewport.height)
+    : MOBILE_WORKSPACE_LAYOUT;
+  const scaledContentHeight = logicalContentHeight * layout.scheduleScale;
   const workspaceStyle: WorkspaceStyle = {
-    '--workspace-scale': `${scale}`,
-    '--workspace-scaled-width': `${scaledWidth}px`,
-    '--workspace-scaled-height': `${scaledHeight}px`,
+    '--workspace-scale': `${layout.scheduleScale}`,
+    '--workspace-scaled-width': `${layout.scheduleWidth}px`,
+    '--workspace-scaled-height': `${layout.scheduleHeight}px`,
     '--workspace-content-height': `${scaledContentHeight}px`,
+    '--workspace-character-width': `${layout.characterWidth}px`,
+    '--workspace-character-height': `${layout.characterHeight}px`,
   };
 
   return (

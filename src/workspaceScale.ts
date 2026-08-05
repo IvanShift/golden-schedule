@@ -32,17 +32,6 @@ export function isDesktopWorkspace(width: number) {
   return isPositiveFinite(width) && width >= DESKTOP_WORKSPACE_MIN_WIDTH;
 }
 
-export function calculateWorkspaceScale(width: number, height: number) {
-  if (!isPositiveFinite(width) || !isPositiveFinite(height)) {
-    return 1;
-  }
-
-  return Math.min(
-    width / REFERENCE_WORKSPACE_WIDTH,
-    height / REFERENCE_WORKSPACE_HEIGHT,
-  );
-}
-
 export function calculateDesktopWorkspaceLayout(
   width: number,
   height: number,
