@@ -2,8 +2,12 @@
 
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceFrame } from './WorkspaceFrame';
+
+const styles = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
 
 type ResizeObserverCallback = (entries: ResizeObserverEntry[], observer: ResizeObserver) => void;
 
@@ -102,7 +106,7 @@ describe('WorkspaceFrame', () => {
   });
 
   it('scales observed content height beyond the reference minimum', async () => {
-    setViewport(1920, 1080);
+    setViewport(1366, 768);
     await renderFrame();
     const contentCanvas = container.querySelector<HTMLElement>('.workspace-content-canvas');
     Object.defineProperty(contentCanvas, 'scrollHeight', { configurable: true, value: 1400 });
@@ -110,6 +114,15 @@ describe('WorkspaceFrame', () => {
     await act(async () => ControllableResizeObserver.instances[0].trigger());
 
     const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
-    expect(viewport?.style.getPropertyValue('--workspace-content-height')).toBe('1400px');
+    const scale = 768 / 1080;
+    expect(viewport?.style.getPropertyValue('--workspace-content-height')).toBe(`${1400 * scale}px`);
+  });
+
+  it('anchors the scaled desktop content and character to their intended origins', () => {
+    expect(styles).toMatch(/\.workspace-content-canvas\s*\{[^}]*transform:\s*scale\(var\(--workspace-scale\)\)/s);
+    expect(styles).toMatch(/\.workspace-character-frame\s*\{[^}]*position:\s*fixed[^}]*bottom:\s*0/s);
+    expect(styles).toMatch(/\.workspace-character-canvas\s*\{[^}]*transform:\s*scale\(var\(--workspace-scale\)\)[^}]*transform-origin:\s*bottom left/s);
+    expect(styles).toMatch(/\.workspace-character\s*\{[^}]*right:\s*120px[^}]*bottom:\s*0/s);
+    expect(styles).toMatch(/\.workspace-character-frame\s*\{[^}]*pointer-events:\s*none/s);
   });
 });
