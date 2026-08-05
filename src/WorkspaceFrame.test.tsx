@@ -27,9 +27,13 @@ class ControllableResizeObserver {
   }
 }
 
-function setViewport(width: number, height: number) {
+function setViewport(width: number, height: number, devicePixelRatio = 1) {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+  Object.defineProperty(window, 'devicePixelRatio', {
+    configurable: true,
+    value: devicePixelRatio,
+  });
 }
 
 describe('WorkspaceFrame', () => {
@@ -73,6 +77,27 @@ describe('WorkspaceFrame', () => {
     expect(Number(viewport?.style.getPropertyValue('--workspace-scaled-height').replace('px', ''))).toBeCloseTo(1033.633075, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-width').replace('px', ''))).toBeCloseTo(502.166025, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-height').replace('px', ''))).toBeCloseTo(1056, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''))).toBeCloseTo(1385.833975, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-character-right').replace('px', ''))).toBe(16);
+    expect(container.querySelector('.workspace-scroll-content')).not.toBeNull();
+  });
+
+  it('lets browser zoom scale the schedule while inversely correcting the character', async () => {
+    setViewport(1920, 1080, 1);
+    await renderFrame();
+    const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
+    const initialScheduleScale = viewport?.style.getPropertyValue('--workspace-scale');
+    const initialScheduleWidth = viewport?.style.getPropertyValue('--workspace-scaled-width');
+
+    setViewport(1536, 864, 1.25);
+    await act(async () => window.dispatchEvent(new Event('resize')));
+
+    expect(viewport?.style.getPropertyValue('--workspace-scale')).toBe(initialScheduleScale);
+    expect(viewport?.style.getPropertyValue('--workspace-scaled-width')).toBe(initialScheduleWidth);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''))).toBeCloseTo(1108.66718, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-character-width').replace('px', ''))).toBeCloseTo(401.73282, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-character-height').replace('px', ''))).toBeCloseTo(844.8, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-character-right').replace('px', ''))).toBeCloseTo(12.8, 6);
   });
 
   it('changes only the schedule scale on a width-only resize', async () => {

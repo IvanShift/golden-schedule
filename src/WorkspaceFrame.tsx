@@ -6,16 +6,18 @@ import {
   useState,
 } from 'react';
 import {
-  calculateDesktopWorkspaceLayout,
-  type DesktopWorkspaceLayout,
+  calculateZoomAwareWorkspaceLayout,
+  CHARACTER_RIGHT_INSET,
   isDesktopWorkspace,
   REFERENCE_WORKSPACE_HEIGHT,
   REFERENCE_WORKSPACE_WIDTH,
+  type ZoomAwareWorkspaceLayout,
 } from './workspaceScale';
 
 type ViewportState = {
   width: number;
   height: number;
+  devicePixelRatio: number;
 };
 
 export type WorkspaceFrameProps = PropsWithChildren<{
@@ -29,33 +31,50 @@ type WorkspaceStyle = CSSProperties & Record<
   | '--workspace-scaled-height'
   | '--workspace-content-height'
   | '--workspace-character-width'
-  | '--workspace-character-height',
+  | '--workspace-character-height'
+  | '--workspace-viewport-width'
+  | '--workspace-character-right',
   string
 >;
 
-const MOBILE_WORKSPACE_LAYOUT: DesktopWorkspaceLayout = {
+const MOBILE_WORKSPACE_LAYOUT: ZoomAwareWorkspaceLayout = {
   scheduleScale: 1,
   scheduleWidth: REFERENCE_WORKSPACE_WIDTH,
   scheduleHeight: REFERENCE_WORKSPACE_HEIGHT,
+  scheduleViewportWidth: REFERENCE_WORKSPACE_WIDTH,
   characterWidth: 0,
   characterHeight: 0,
+  characterRightInset: CHARACTER_RIGHT_INSET,
+  relativeZoom: 1,
 };
+
+function getDevicePixelRatio() {
+  return Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
+    ? window.devicePixelRatio
+    : 1;
+}
 
 export function WorkspaceFrame({
   children,
   characterSrc,
   characterAlt,
 }: WorkspaceFrameProps): JSX.Element {
+  const initialPixelRatio = useRef(getDevicePixelRatio()).current;
   const [viewport, setViewport] = useState<ViewportState>(() => ({
     width: window.innerWidth,
     height: window.innerHeight,
+    devicePixelRatio: getDevicePixelRatio(),
   }));
   const [logicalContentHeight, setLogicalContentHeight] = useState(REFERENCE_WORKSPACE_HEIGHT);
   const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleResize = () => {
-      setViewport({ width: window.innerWidth, height: window.innerHeight });
+      setViewport({
+        width: window.innerWidth,
+        height: window.innerHeight,
+        devicePixelRatio: getDevicePixelRatio(),
+      });
     };
 
     window.addEventListener('resize', handleResize);
@@ -76,7 +95,12 @@ export function WorkspaceFrame({
 
   const desktop = isDesktopWorkspace(viewport.width);
   const layout = desktop
-    ? calculateDesktopWorkspaceLayout(viewport.width, viewport.height)
+    ? calculateZoomAwareWorkspaceLayout(
+        viewport.width,
+        viewport.height,
+        viewport.devicePixelRatio,
+        initialPixelRatio,
+      )
     : MOBILE_WORKSPACE_LAYOUT;
   const scaledContentHeight = logicalContentHeight * layout.scheduleScale;
   const workspaceStyle: WorkspaceStyle = {
@@ -86,13 +110,17 @@ export function WorkspaceFrame({
     '--workspace-content-height': `${scaledContentHeight}px`,
     '--workspace-character-width': `${layout.characterWidth}px`,
     '--workspace-character-height': `${layout.characterHeight}px`,
+    '--workspace-viewport-width': `${layout.scheduleViewportWidth}px`,
+    '--workspace-character-right': `${layout.characterRightInset}px`,
   };
 
   return (
     <div className="workspace-viewport" data-workspace-mode={desktop ? 'desktop' : 'mobile'} style={workspaceStyle}>
       <div className="workspace-size-reserver">
-        <div ref={contentRef} className="workspace-content-canvas">
-          {children}
+        <div className="workspace-scroll-content">
+          <div ref={contentRef} className="workspace-content-canvas">
+            {children}
+          </div>
         </div>
       </div>
       <div className="workspace-character-frame" aria-hidden="true">
