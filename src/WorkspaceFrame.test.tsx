@@ -122,7 +122,9 @@ describe('WorkspaceFrame', () => {
     expect(styles).toMatch(/\.workspace-content-canvas\s*\{[^}]*transform:\s*scale\(var\(--workspace-scale\)\)/s);
     expect(styles).toMatch(/\.workspace-character-frame\s*\{[^}]*position:\s*fixed[^}]*bottom:\s*0/s);
     expect(styles).toMatch(/\.workspace-character-canvas\s*\{[^}]*transform:\s*scale\(var\(--workspace-scale\)\)[^}]*transform-origin:\s*bottom left/s);
-    expect(styles).toMatch(/\.workspace-character\s*\{[^}]*right:\s*120px[^}]*bottom:\s*0/s);
+    expect(styles).toMatch(
+      /\.workspace-character\s*\{[^}]*right:\s*16px[^}]*bottom:\s*0[^}]*width:\s*430px[^}]*height:\s*1052px/s,
+    );
     expect(styles).toMatch(/\.workspace-character-frame\s*\{[^}]*pointer-events:\s*none/s);
   });
 });
