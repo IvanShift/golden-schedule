@@ -61,3 +61,35 @@ export function calculateDesktopWorkspaceLayout(
     characterHeight,
   };
 }
+
+export type ZoomAwareWorkspaceLayout = DesktopWorkspaceLayout & {
+  scheduleViewportWidth: number;
+  characterRightInset: number;
+  relativeZoom: number;
+};
+
+export function calculateZoomAwareWorkspaceLayout(
+  width: number,
+  height: number,
+  currentPixelRatio: number,
+  initialPixelRatio: number,
+): ZoomAwareWorkspaceLayout {
+  const candidateZoom =
+    isPositiveFinite(currentPixelRatio) && isPositiveFinite(initialPixelRatio)
+      ? currentPixelRatio / initialPixelRatio
+      : 1;
+  const relativeZoom = isPositiveFinite(candidateZoom) ? candidateZoom : 1;
+  const normalizedLayout = calculateDesktopWorkspaceLayout(
+    width * relativeZoom,
+    height * relativeZoom,
+  );
+
+  return {
+    ...normalizedLayout,
+    scheduleViewportWidth: normalizedLayout.scheduleWidth / relativeZoom,
+    characterWidth: normalizedLayout.characterWidth / relativeZoom,
+    characterHeight: normalizedLayout.characterHeight / relativeZoom,
+    characterRightInset: CHARACTER_RIGHT_INSET / relativeZoom,
+    relativeZoom,
+  };
+}

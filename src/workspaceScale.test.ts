@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   calculateDesktopWorkspaceLayout,
+  calculateZoomAwareWorkspaceLayout,
   isDesktopWorkspace,
 } from './workspaceScale';
 
@@ -58,5 +59,45 @@ describe('independent desktop workspace layout', () => {
       characterWidth: 0,
       characterHeight: 0,
     });
+  });
+});
+
+describe('zoom-aware desktop workspace layout', () => {
+  it('keeps normalized schedule geometry and inversely sizes the character at 125 percent zoom', () => {
+    const layout = calculateZoomAwareWorkspaceLayout(1536, 864, 1.25, 1);
+
+    expect(layout.relativeZoom).toBe(1.25);
+    expect(layout.scheduleScale).toBeCloseTo(0.957067662, 6);
+    expect(layout.scheduleWidth).toBeCloseTo(1385.833975, 6);
+    expect(layout.scheduleViewportWidth).toBeCloseTo(1108.66718, 6);
+    expect(layout.characterWidth).toBeCloseTo(401.73282, 6);
+    expect(layout.characterHeight).toBeCloseTo(844.8, 6);
+    expect(layout.characterRightInset).toBeCloseTo(12.8, 6);
+  });
+
+  it('uses the existing adaptive geometry when pixel ratio is unchanged', () => {
+    const layout = calculateZoomAwareWorkspaceLayout(1600, 1080, 1, 1);
+
+    expect(layout.relativeZoom).toBe(1);
+    expect(layout.scheduleScale).toBeCloseTo(0.736073187, 6);
+    expect(layout.scheduleViewportWidth).toBeCloseTo(layout.scheduleWidth, 6);
+    expect(layout.characterRightInset).toBe(16);
+  });
+
+  it.each([
+    [0, 1],
+    [-1, 1],
+    [Number.NaN, 1],
+    [Number.POSITIVE_INFINITY, 1],
+    [1, 0],
+    [1, -1],
+    [1, Number.NaN],
+    [1, Number.POSITIVE_INFINITY],
+  ])('falls back to relative zoom 1 for pixel ratios %s and %s', (current, initial) => {
+    const layout = calculateZoomAwareWorkspaceLayout(1920, 1080, current, initial);
+
+    expect(layout.relativeZoom).toBe(1);
+    expect(layout.scheduleViewportWidth).toBeCloseTo(layout.scheduleWidth, 6);
+    expect(layout.characterRightInset).toBe(16);
   });
 });
