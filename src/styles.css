@@ -52,9 +52,18 @@ button {
 
 .workspace-size-reserver {
   position: relative;
+  width: var(--workspace-viewport-width);
+  min-height: var(--workspace-content-height);
+  overflow-x: auto;
+  margin: 0;
+}
+
+.workspace-scroll-content {
+  position: relative;
   width: var(--workspace-scaled-width);
   min-height: var(--workspace-content-height);
-  margin: 0;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 .workspace-content-canvas {
@@ -68,7 +77,7 @@ button {
 
 .workspace-character-frame {
   position: fixed;
-  right: 16px;
+  right: var(--workspace-character-right);
   bottom: 0;
   width: var(--workspace-character-width);
   height: var(--workspace-character-height);
@@ -988,10 +997,12 @@ p {
   }
 
   .workspace-size-reserver,
+  .workspace-scroll-content,
   .workspace-content-canvas {
     position: static;
     width: auto;
     min-height: 0;
+    overflow: visible;
     transform: none;
   }
 

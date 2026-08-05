@@ -153,10 +153,18 @@ describe('WorkspaceFrame', () => {
   it('transforms only the schedule and independently anchors the character', () => {
     const characterCanvasRule = styles.match(/\.workspace-character-canvas\s*\{([^}]*)\}/s)?.[1] ?? '';
 
-    expect(styles).toMatch(/\.workspace-size-reserver\s*\{[^}]*margin:\s*0\s*;/s);
+    expect(styles).toMatch(
+      /\.workspace-size-reserver\s*\{[^}]*width:\s*var\(--workspace-viewport-width\)[^}]*overflow-x:\s*auto[^}]*margin:\s*0\s*;/s,
+    );
+    expect(styles).toMatch(
+      /\.workspace-scroll-content\s*\{[^}]*width:\s*var\(--workspace-scaled-width\)[^}]*min-height:\s*var\(--workspace-content-height\)[^}]*overflow-x:\s*clip/s,
+    );
     expect(styles).toMatch(/\.workspace-content-canvas\s*\{[^}]*transform:\s*scale\(var\(--workspace-scale\)\)/s);
     expect(styles).toMatch(
-      /\.workspace-character-frame\s*\{[^}]*position:\s*fixed[^}]*right:\s*16px[^}]*bottom:\s*0[^}]*width:\s*var\(--workspace-character-width\)[^}]*height:\s*var\(--workspace-character-height\)[^}]*pointer-events:\s*none/s,
+      /\.workspace-character-frame\s*\{[^}]*position:\s*fixed[^}]*right:\s*var\(--workspace-character-right\)[^}]*bottom:\s*0[^}]*width:\s*var\(--workspace-character-width\)[^}]*height:\s*var\(--workspace-character-height\)[^}]*pointer-events:\s*none/s,
+    );
+    expect(styles).toMatch(
+      /@media\s*\(max-width:\s*900px\)[\s\S]*\.workspace-scroll-content[\s\S]*overflow:\s*visible/s,
     );
     expect(characterCanvasRule).toMatch(/width:\s*100%/);
     expect(characterCanvasRule).toMatch(/height:\s*100%/);
