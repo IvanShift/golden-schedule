@@ -17,6 +17,7 @@ import {
 import { supabase } from './supabaseClient';
 import { canEdit, loadCurrentAccessLevel, type AccessLevel } from './accessControl';
 import { findLessonConflicts, formatPriceKopecks, getLessonEndTime, getLessonTotalPriceKopecks, isLessonWithinSchedule } from './lessonRules';
+import { WorkspaceFrame } from './WorkspaceFrame';
 
 const dayFormatter = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' });
 const dateFormatter = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit' });
@@ -766,7 +767,8 @@ export function App() {
   }
 
   return (
-    <main className="app-shell">
+    <WorkspaceFrame characterSrc={zhongliTeacher} characterAlt="Чжун Ли">
+      <main className="app-shell">
       <div className="layout-shell">
         <div className="schedule-panel">
           <header className="topbar">
@@ -943,9 +945,7 @@ export function App() {
           </section>
         </div>
 
-        <aside className="character-panel" aria-label="Декоративный портрет Чжун Ли">
-          <img src={zhongliTeacher} alt="Чжун Ли" />
-        </aside>
+        <div className="character-slot" aria-hidden="true" />
       </div>
 
       {draft && (
@@ -1211,6 +1211,7 @@ export function App() {
           </section>
         </div>
       )}
-    </main>
+      </main>
+    </WorkspaceFrame>
   );
 }
