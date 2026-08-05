@@ -97,7 +97,7 @@ describe('lesson editing', () => {
       slot?.click();
     });
 
-    const modal = container.querySelector<HTMLFormElement>('.lesson-modal');
+    const modal = document.body.querySelector<HTMLFormElement>('.lesson-modal');
     expect(modal).not.toBeNull();
     return modal!;
   }
@@ -230,8 +230,8 @@ describe('lesson editing', () => {
 
     expect(storageMocks.saveLessons).not.toHaveBeenCalled();
     expect(storageMocks.saveLesson).not.toHaveBeenCalled();
-    expect(container.querySelector('.lesson-modal')).not.toBeNull();
-    const errorText = container.querySelector('.lesson-editor-error')?.textContent ?? '';
+    expect(document.body.querySelector('.lesson-modal')).not.toBeNull();
+    const errorText = document.body.querySelector('.lesson-editor-error')?.textContent ?? '';
     expect(errorText).toContain('10.08.2026 09:00');
     expect(errorText).toContain('17.08.2026 09:00');
     expect(errorText.match(/10\.08\.2026/g)).toHaveLength(1);
@@ -246,8 +246,8 @@ describe('lesson editing', () => {
     await submit(modal);
 
     expect(storageMocks.saveLessons).not.toHaveBeenCalled();
-    expect(container.querySelector('.lesson-modal')).not.toBeNull();
-    expect(container.querySelector('.lesson-editor-error')?.textContent).toContain('21:00');
+    expect(document.body.querySelector('.lesson-modal')).not.toBeNull();
+    expect(document.body.querySelector('.lesson-editor-error')?.textContent).toContain('21:00');
   });
 
   it('moves a lesson with its duration and saved price unchanged', async () => {

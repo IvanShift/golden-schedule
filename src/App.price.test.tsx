@@ -40,7 +40,7 @@ describe('student lesson price inputs', () => {
   });
 
   it('allows a lesson price of 325 for new and existing students', () => {
-    const priceInputs = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="number"]'));
+    const priceInputs = Array.from(document.body.querySelectorAll<HTMLInputElement>('input[type="number"]'));
     expect(priceInputs.length).toBeGreaterThan(1);
 
     for (const priceInput of priceInputs) {

@@ -111,4 +111,48 @@ describe('authenticated workspace scaling integration', () => {
     expect(container.querySelector('.layout-shell > .character-panel')).toBeNull();
     expect(container.querySelector('.workspace-character img')).not.toBeNull();
   });
+
+  it('renders the lesson editor outside the transformed workspace canvas', async () => {
+    authMocks.getSession.mockResolvedValue({
+      data: { session: { user: { id: 'user-1' } } },
+    });
+
+    await act(async () => {
+      root.render(<App />);
+    });
+
+    const slot = container.querySelector<HTMLButtonElement>('.slot');
+    expect(slot).not.toBeNull();
+
+    await act(async () => {
+      slot?.click();
+    });
+
+    const backdrop = document.body.querySelector<HTMLElement>('.modal-backdrop');
+    expect(backdrop).not.toBeNull();
+    expect(backdrop?.parentElement).toBe(document.body);
+    expect(container.querySelector('.workspace-content-canvas .modal-backdrop')).toBeNull();
+  });
+
+  it('renders the student manager outside the transformed workspace canvas', async () => {
+    authMocks.getSession.mockResolvedValue({
+      data: { session: { user: { id: 'user-1' } } },
+    });
+
+    await act(async () => {
+      root.render(<App />);
+    });
+
+    const openStudentsButton = container.querySelector<HTMLButtonElement>('[title="Адепты"]');
+    expect(openStudentsButton).not.toBeNull();
+
+    await act(async () => {
+      openStudentsButton?.click();
+    });
+
+    const backdrop = document.body.querySelector<HTMLElement>('.modal-backdrop');
+    expect(backdrop).not.toBeNull();
+    expect(backdrop?.parentElement).toBe(document.body);
+    expect(container.querySelector('.workspace-content-canvas .modal-backdrop')).toBeNull();
+  });
 });

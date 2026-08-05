@@ -1,4 +1,5 @@
 import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, KeyRound, LogOut, Plus, RefreshCw, Save, Sparkles, Trash2, UserPlus, Users, X } from 'lucide-react';
 import type { DraftLesson, DraftStudent, Lesson, Student, Subject } from './types';
 import zhongliTeacher from './assets/zhongli-teacher-clean.png';
@@ -948,8 +949,9 @@ export function App() {
         <div className="character-slot" aria-hidden="true" />
       </div>
 
-      {draft && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={closeEditor}>
+      {draft &&
+        createPortal(
+          <div className="modal-backdrop" role="presentation" onMouseDown={closeEditor}>
           <form className="lesson-modal" onSubmit={saveLesson} onMouseDown={(event) => event.stopPropagation()}>
             <header>
               <div>
@@ -1103,11 +1105,13 @@ export function App() {
               </button>
             </footer>
           </form>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
 
-      {isStudentManagerOpen && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={() => setIsStudentManagerOpen(false)}>
+      {isStudentManagerOpen &&
+        createPortal(
+          <div className="modal-backdrop" role="presentation" onMouseDown={() => setIsStudentManagerOpen(false)}>
           <section className="lesson-modal student-modal" aria-label="Управление адептами" onMouseDown={(event) => event.stopPropagation()}>
             <header>
               <div>
@@ -1209,8 +1213,9 @@ export function App() {
               ))}
             </div>
           </section>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
       </main>
     </WorkspaceFrame>
   );
