@@ -56,7 +56,7 @@ import {
 describe('desktop workspace scale', () => {
   it.each([
     [1920, 1080, 1],
-    [1366, 768, 1366 / 1920],
+    [1366, 768, 768 / 1080],
     [2560, 1440, 2560 / 1920],
     [1920, 1200, 1],
     [3440, 1440, 1440 / 1080],
@@ -164,7 +164,7 @@ it('updates the shared scale after resize', async () => {
   await act(async () => window.dispatchEvent(new Event('resize')));
 
   const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
-  expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(1366 / 1920, 6);
+  expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(768 / 1080, 6);
 });
 
 it('uses the unscaled mobile structure at 900px', async () => {
