@@ -1,0 +1,115 @@
+// @vitest-environment happy-dom
+
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WorkspaceFrame } from './WorkspaceFrame';
+
+type ResizeObserverCallback = (entries: ResizeObserverEntry[], observer: ResizeObserver) => void;
+
+class ControllableResizeObserver {
+  static instances: ControllableResizeObserver[] = [];
+
+  constructor(readonly callback: ResizeObserverCallback) {
+    ControllableResizeObserver.instances.push(this);
+  }
+
+  observe() {}
+
+  disconnect() {}
+
+  trigger() {
+    this.callback([], this as unknown as ResizeObserver);
+  }
+}
+
+function setViewport(width: number, height: number) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+}
+
+describe('WorkspaceFrame', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  async function renderFrame() {
+    await act(async () => {
+      root.render(
+        <WorkspaceFrame characterSrc="character.png" characterAlt="Tutor character">
+          <main>Schedule</main>
+        </WorkspaceFrame>,
+      );
+    });
+  }
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    ControllableResizeObserver.instances = [];
+    vi.stubGlobal('ResizeObserver', ControllableResizeObserver);
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('publishes the 1920x1080 desktop scale and scaled dimensions', async () => {
+    setViewport(1920, 1080);
+    await renderFrame();
+
+    const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
+    expect(viewport?.dataset.workspaceMode).toBe('desktop');
+    expect(viewport?.style.getPropertyValue('--workspace-scale')).toBe('1');
+    expect(viewport?.style.getPropertyValue('--workspace-scaled-width')).toBe('1920px');
+    expect(viewport?.style.getPropertyValue('--workspace-scaled-height')).toBe('1080px');
+  });
+
+  it('updates the shared scale after resize', async () => {
+    setViewport(1920, 1080);
+    await renderFrame();
+    setViewport(1366, 768);
+    await act(async () => window.dispatchEvent(new Event('resize')));
+
+    const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
+    expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(768 / 1080, 6);
+  });
+
+  it('uses the unscaled mobile structure at 900px', async () => {
+    setViewport(900, 768);
+    await renderFrame();
+
+    const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
+    expect(viewport?.dataset.workspaceMode).toBe('mobile');
+    expect(container.querySelector('.workspace-character')).not.toBeNull();
+  });
+
+  it('removes the registered resize handler on unmount', async () => {
+    setViewport(1920, 1080);
+    const addEventListener = vi.spyOn(window, 'addEventListener');
+    const removeEventListener = vi.spyOn(window, 'removeEventListener');
+    await renderFrame();
+
+    const resizeHandler = addEventListener.mock.calls.find(([event]) => event === 'resize')?.[1];
+    act(() => root.unmount());
+
+    expect(resizeHandler).toBeTypeOf('function');
+    expect(removeEventListener).toHaveBeenCalledWith('resize', resizeHandler);
+  });
+
+  it('scales observed content height beyond the reference minimum', async () => {
+    setViewport(1920, 1080);
+    await renderFrame();
+    const contentCanvas = container.querySelector<HTMLElement>('.workspace-content-canvas');
+    Object.defineProperty(contentCanvas, 'scrollHeight', { configurable: true, value: 1400 });
+
+    await act(async () => ControllableResizeObserver.instances[0].trigger());
+
+    const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
+    expect(viewport?.style.getPropertyValue('--workspace-content-height')).toBe('1400px');
+  });
+});
