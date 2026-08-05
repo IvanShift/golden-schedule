@@ -79,16 +79,16 @@ On a width-only resize, `--workspace-scale` and schedule dimensions change, whil
 At `2048x1080`:
 
 - character height: `1056px`;
-- character width: approximately `502.38px`;
-- schedule available width: approximately `1513.62px`;
-- schedule scale: approximately `1.04532`.
+- character width: approximately `502.17px`;
+- schedule available width: approximately `1513.83px`;
+- schedule scale: approximately `1.04547`.
 
 At `1366x768`:
 
 - character height: `744px`;
-- character width: approximately `353.83px`;
-- schedule available width: approximately `980.17px`;
-- schedule scale: approximately `0.67691`.
+- character width: approximately `353.80px`;
+- schedule available width: approximately `980.20px`;
+- schedule scale: approximately `0.67693`.
 
 ## Testing
 
