@@ -72,12 +72,12 @@ describe('WorkspaceFrame', () => {
 
     const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
     expect(viewport?.dataset.workspaceMode).toBe('desktop');
-    expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(0.83926105, 6);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-scaled-width').replace('px', ''))).toBeCloseTo(1215.25, 6);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-scaled-height').replace('px', ''))).toBeCloseTo(906.401934, 6);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-character-width').replace('px', ''))).toBeCloseTo(684.75, 6);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-character-height').replace('px', ''))).toBeCloseTo(1056, 6);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''))).toBeCloseTo(1215.25, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(0.980130467, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-scaled-width').replace('px', ''))).toBeCloseTo(1419.228916, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-scaled-height').replace('px', ''))).toBeCloseTo(1058.540904, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-character-width').replace('px', ''))).toBeCloseTo(576, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-character-height').replace('px', ''))).toBeCloseTo(888.289157, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''))).toBeCloseTo(1419.228916, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-right').replace('px', ''))).toBe(16);
     expect(container.querySelector('.workspace-scroll-content')).not.toBeNull();
   });
@@ -94,23 +94,23 @@ describe('WorkspaceFrame', () => {
 
     expect(viewport?.style.getPropertyValue('--workspace-scale')).toBe(initialScheduleScale);
     expect(viewport?.style.getPropertyValue('--workspace-scaled-width')).toBe(initialScheduleWidth);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''))).toBeCloseTo(972.2, 6);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-character-width').replace('px', ''))).toBeCloseTo(547.8, 6);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-character-height').replace('px', ''))).toBeCloseTo(844.8, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''))).toBeCloseTo(1135.383133, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-character-width').replace('px', ''))).toBeCloseTo(460.8, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-character-height').replace('px', ''))).toBeCloseTo(710.631325, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-right').replace('px', ''))).toBeCloseTo(12.8, 6);
   });
 
   it('changes only the schedule scale on a width-only resize', async () => {
-    setViewport(1920, 1080);
+    setViewport(2560, 1080);
     await renderFrame();
     const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
     const initialCharacterWidth = viewport?.style.getPropertyValue('--workspace-character-width');
     const initialCharacterHeight = viewport?.style.getPropertyValue('--workspace-character-height');
 
-    setViewport(1800, 1080);
+    setViewport(2400, 1080);
     await act(async () => window.dispatchEvent(new Event('resize')));
 
-    expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(0.756388122, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(1.248935313, 6);
     expect(viewport?.style.getPropertyValue('--workspace-character-width')).toBe(initialCharacterWidth);
     expect(viewport?.style.getPropertyValue('--workspace-character-height')).toBe(initialCharacterHeight);
   });
@@ -146,7 +146,7 @@ describe('WorkspaceFrame', () => {
     await act(async () => ControllableResizeObserver.instances[0].trigger());
 
     const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
-    const scale = 0.5963829419889503;
+    const scale = 0.6933366060928798;
     expect(Number(viewport?.style.getPropertyValue('--workspace-content-height').replace('px', ''))).toBeCloseTo(1400 * scale, 6);
   });
 

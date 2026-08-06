@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHARACTER_RIGHT_INSET,
+  CHARACTER_TRANSPARENT_LEFT_RATIO,
+  SCHEDULE_CHARACTER_GAP,
   calculateDesktopWorkspaceLayout,
   calculateZoomAwareWorkspaceLayout,
   isDesktopWorkspace,
@@ -16,30 +19,43 @@ describe('independent desktop workspace layout', () => {
   it('fills the width left by a viewport-height character at 2048x1080', () => {
     const layout = calculateDesktopWorkspaceLayout(2048, 1080);
 
-    expect(layout.characterWidth).toBeCloseTo(684.75, 6);
-    expect(layout.characterHeight).toBeCloseTo(1056, 6);
-    expect(layout.scheduleWidth).toBeCloseTo(1343.25, 6);
-    expect(layout.scheduleScale).toBeCloseTo(0.92765884, 6);
-    expect(layout.scheduleHeight).toBeCloseTo(1001.871547, 6);
+    expect(layout.characterWidth).toBeCloseTo(614.4, 6);
+    expect(layout.characterHeight).toBeCloseTo(947.508434, 6);
+    expect(layout.scheduleWidth).toBeCloseTo(1515.17751, 6);
+    expect(layout.scheduleScale).toBeCloseTo(1.046393308, 6);
+    expect(layout.scheduleHeight).toBeCloseTo(1130.104773, 6);
   });
 
   it('fills the width left by a viewport-height character at 1366x768', () => {
     const layout = calculateDesktopWorkspaceLayout(1366, 768);
 
-    expect(layout.characterWidth).toBeCloseTo(482.4375, 6);
-    expect(layout.characterHeight).toBeCloseTo(744, 6);
-    expect(layout.scheduleWidth).toBeCloseTo(863.5625, 6);
-    expect(layout.scheduleScale).toBeCloseTo(0.596382942, 6);
-    expect(layout.scheduleHeight).toBeCloseTo(644.093577, 6);
+    expect(layout.characterWidth).toBeCloseTo(409.8, 6);
+    expect(layout.characterHeight).toBeCloseTo(631.980723, 6);
+    expect(layout.scheduleWidth).toBeCloseTo(1003.951406, 6);
+    expect(layout.scheduleScale).toBeCloseTo(0.693336606, 6);
+    expect(layout.scheduleHeight).toBeCloseTo(748.803535, 6);
   });
 
-  it('caps the character at 42 percent on a narrow tall desktop', () => {
+  it('caps the character at 30 percent on a narrow tall desktop', () => {
     const layout = calculateDesktopWorkspaceLayout(901, 1080);
 
-    expect(layout.characterWidth).toBeCloseTo(378.42, 6);
-    expect(layout.characterHeight).toBeCloseTo(583.58747, 6);
-    expect(layout.scheduleWidth).toBeCloseTo(502.58, 6);
-    expect(layout.scheduleScale).toBeCloseTo(0.347085635, 6);
+    expect(layout.characterWidth).toBeCloseTo(270.3, 6);
+    expect(layout.characterHeight).toBeCloseTo(416.848193, 6);
+    expect(layout.scheduleWidth).toBeCloseTo(655.388153, 6);
+    expect(layout.scheduleScale).toBeCloseTo(0.452616127, 6);
+  });
+
+  it('leaves four pixels between the schedule and first visible character pixel', () => {
+    const viewportWidth = 1920;
+    const layout = calculateDesktopWorkspaceLayout(viewportWidth, 1080);
+    const characterFrameLeft = viewportWidth - layout.characterWidth - CHARACTER_RIGHT_INSET;
+    const firstVisibleCharacterPixel =
+      characterFrameLeft + layout.characterWidth * CHARACTER_TRANSPARENT_LEFT_RATIO;
+
+    expect(firstVisibleCharacterPixel - layout.scheduleWidth).toBeCloseTo(
+      SCHEDULE_CHARACTER_GAP,
+      6,
+    );
   });
 
   it.each([
@@ -67,11 +83,11 @@ describe('zoom-aware desktop workspace layout', () => {
     const layout = calculateZoomAwareWorkspaceLayout(1536, 864, 1.25, 1);
 
     expect(layout.relativeZoom).toBe(1.25);
-    expect(layout.scheduleScale).toBeCloseTo(0.83926105, 6);
-    expect(layout.scheduleWidth).toBeCloseTo(1215.25, 6);
-    expect(layout.scheduleViewportWidth).toBeCloseTo(972.2, 6);
-    expect(layout.characterWidth).toBeCloseTo(547.8, 6);
-    expect(layout.characterHeight).toBeCloseTo(844.8, 6);
+    expect(layout.scheduleScale).toBeCloseTo(0.980130467, 6);
+    expect(layout.scheduleWidth).toBeCloseTo(1419.228916, 6);
+    expect(layout.scheduleViewportWidth).toBeCloseTo(1135.383133, 6);
+    expect(layout.characterWidth).toBeCloseTo(460.8, 6);
+    expect(layout.characterHeight).toBeCloseTo(710.631325, 6);
     expect(layout.characterRightInset).toBeCloseTo(12.8, 6);
   });
 
@@ -79,7 +95,7 @@ describe('zoom-aware desktop workspace layout', () => {
     const layout = calculateZoomAwareWorkspaceLayout(1600, 1080, 1, 1);
 
     expect(layout.relativeZoom).toBe(1);
-    expect(layout.scheduleScale).toBeCloseTo(0.627071823, 6);
+    expect(layout.scheduleScale).toBeCloseTo(0.814473363, 6);
     expect(layout.scheduleViewportWidth).toBeCloseTo(layout.scheduleWidth, 6);
     expect(layout.characterRightInset).toBe(16);
   });
