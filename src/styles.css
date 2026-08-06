@@ -116,7 +116,7 @@ button {
 }
 
 @media (min-width: 901px) {
-  .app-shell {
+  .workspace-content-canvas > .app-shell {
     width: min(1784px, calc(100% - 32px));
     margin: 0 auto 0 16px;
   }

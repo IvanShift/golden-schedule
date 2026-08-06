@@ -161,7 +161,7 @@ describe('WorkspaceFrame', () => {
     );
     expect(styles).toMatch(/\.workspace-content-canvas\s*\{[^}]*transform:\s*scale\(var\(--workspace-scale\)\)/s);
     expect(styles).toMatch(
-      /\.workspace-character-frame\s*\{[^}]*position:\s*fixed[^}]*right:\s*var\(--workspace-character-right\)[^}]*bottom:\s*0[^}]*width:\s*var\(--workspace-character-width\)[^}]*height:\s*var\(--workspace-character-height\)[^}]*pointer-events:\s*none/s,
+      /\.workspace-character-frame\s*\{[^}]*position:\s*fixed[^}]*right:\s*var\(--workspace-character-right\)[^}]*bottom:\s*0[^}]*width:\s*var\(--workspace-character-width\)[^}]*height:\s*var\(--workspace-character-height\)[^}]*pointer-events:\s*none[^}]*z-index:\s*1/s,
     );
     expect(styles).toMatch(
       /@media\s*\(max-width:\s*900px\)[\s\S]*\.workspace-scroll-content[\s\S]*overflow:\s*visible/s,
@@ -175,8 +175,9 @@ describe('WorkspaceFrame', () => {
 
   it('fills the marked desktop width while preserving the mobile shell', () => {
     expect(styles).toMatch(
-      /@media\s*\(min-width:\s*901px\)[\s\S]*?\.app-shell\s*\{[^}]*width:\s*min\(1784px,\s*calc\(100%\s*-\s*32px\)\)[^}]*margin:\s*0\s+auto\s+0\s+16px/s,
+      /@media\s*\(min-width:\s*901px\)[\s\S]*?\.workspace-content-canvas\s*>\s*\.app-shell\s*\{[^}]*width:\s*min\(1784px,\s*calc\(100%\s*-\s*32px\)\)[^}]*margin:\s*0\s+auto\s+0\s+16px/s,
     );
+    expect(styles).not.toMatch(/@media\s*\(min-width:\s*901px\)\s*\{\s*\.app-shell\s*\{/s);
     expect(styles).toMatch(
       /@media\s*\(max-width:\s*760px\)[\s\S]*?\.app-shell\s*\{[^}]*width:\s*min\(100%\s*-\s*20px,\s*1500px\)/s,
     );
