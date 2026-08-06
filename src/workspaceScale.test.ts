@@ -16,30 +16,30 @@ describe('independent desktop workspace layout', () => {
   it('fills the width left by a viewport-height character at 2048x1080', () => {
     const layout = calculateDesktopWorkspaceLayout(2048, 1080);
 
-    expect(layout.characterWidth).toBeCloseTo(502.166025, 6);
+    expect(layout.characterWidth).toBeCloseTo(684.75, 6);
     expect(layout.characterHeight).toBeCloseTo(1056, 6);
-    expect(layout.scheduleWidth).toBeCloseTo(1513.833975, 6);
-    expect(layout.scheduleScale).toBeCloseTo(1.045465452, 6);
-    expect(layout.scheduleHeight).toBeCloseTo(1129.102688, 6);
+    expect(layout.scheduleWidth).toBeCloseTo(1343.25, 6);
+    expect(layout.scheduleScale).toBeCloseTo(0.92765884, 6);
+    expect(layout.scheduleHeight).toBeCloseTo(1001.871547, 6);
   });
 
   it('fills the width left by a viewport-height character at 1366x768', () => {
     const layout = calculateDesktopWorkspaceLayout(1366, 768);
 
-    expect(layout.characterWidth).toBeCloseTo(353.798791, 6);
+    expect(layout.characterWidth).toBeCloseTo(482.4375, 6);
     expect(layout.characterHeight).toBeCloseTo(744, 6);
-    expect(layout.scheduleWidth).toBeCloseTo(980.201209, 6);
-    expect(layout.scheduleScale).toBeCloseTo(0.676934537, 6);
-    expect(layout.scheduleHeight).toBeCloseTo(731.0893, 6);
+    expect(layout.scheduleWidth).toBeCloseTo(863.5625, 6);
+    expect(layout.scheduleScale).toBeCloseTo(0.596382942, 6);
+    expect(layout.scheduleHeight).toBeCloseTo(644.093577, 6);
   });
 
   it('caps the character at 42 percent on a narrow tall desktop', () => {
     const layout = calculateDesktopWorkspaceLayout(901, 1080);
 
     expect(layout.characterWidth).toBeCloseTo(378.42, 6);
-    expect(layout.characterHeight).toBeCloseTo(795.775699, 6);
-    expect(layout.scheduleWidth).toBeCloseTo(490.58, 6);
-    expect(layout.scheduleScale).toBeCloseTo(0.338798343, 6);
+    expect(layout.characterHeight).toBeCloseTo(583.58747, 6);
+    expect(layout.scheduleWidth).toBeCloseTo(502.58, 6);
+    expect(layout.scheduleScale).toBeCloseTo(0.347085635, 6);
   });
 
   it.each([
@@ -67,10 +67,10 @@ describe('zoom-aware desktop workspace layout', () => {
     const layout = calculateZoomAwareWorkspaceLayout(1536, 864, 1.25, 1);
 
     expect(layout.relativeZoom).toBe(1.25);
-    expect(layout.scheduleScale).toBeCloseTo(0.957067662, 6);
-    expect(layout.scheduleWidth).toBeCloseTo(1385.833975, 6);
-    expect(layout.scheduleViewportWidth).toBeCloseTo(1108.66718, 6);
-    expect(layout.characterWidth).toBeCloseTo(401.73282, 6);
+    expect(layout.scheduleScale).toBeCloseTo(0.83926105, 6);
+    expect(layout.scheduleWidth).toBeCloseTo(1215.25, 6);
+    expect(layout.scheduleViewportWidth).toBeCloseTo(972.2, 6);
+    expect(layout.characterWidth).toBeCloseTo(547.8, 6);
     expect(layout.characterHeight).toBeCloseTo(844.8, 6);
     expect(layout.characterRightInset).toBeCloseTo(12.8, 6);
   });
@@ -79,7 +79,7 @@ describe('zoom-aware desktop workspace layout', () => {
     const layout = calculateZoomAwareWorkspaceLayout(1600, 1080, 1, 1);
 
     expect(layout.relativeZoom).toBe(1);
-    expect(layout.scheduleScale).toBeCloseTo(0.736073187, 6);
+    expect(layout.scheduleScale).toBeCloseTo(0.627071823, 6);
     expect(layout.scheduleViewportWidth).toBeCloseTo(layout.scheduleWidth, 6);
     expect(layout.characterRightInset).toBe(16);
   });

@@ -94,6 +94,8 @@ describe('authenticated workspace scaling integration', () => {
     expect(container.querySelector('.login-shell')).not.toBeNull();
     expect(container.querySelector('.workspace-viewport')).toBeNull();
     expect(container.querySelector('.login-character')).not.toBeNull();
+    const loginImage = container.querySelector<HTMLImageElement>('.login-character img');
+    expect(loginImage?.getAttribute('src')).toContain('ultimate.png');
   });
 
   it('wraps only the authenticated app and reserves its character column', async () => {
@@ -110,6 +112,8 @@ describe('authenticated workspace scaling integration', () => {
     expect(container.querySelector('.character-slot')).not.toBeNull();
     expect(container.querySelector('.layout-shell > .character-panel')).toBeNull();
     expect(container.querySelector('.workspace-character img')).not.toBeNull();
+    const workspaceImage = container.querySelector<HTMLImageElement>('.workspace-character img');
+    expect(workspaceImage?.getAttribute('src')).toContain('ultimate.png');
   });
 
   it('renders the lesson editor outside the transformed workspace canvas', async () => {

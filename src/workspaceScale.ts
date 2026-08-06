@@ -2,11 +2,11 @@ export const REFERENCE_WORKSPACE_WIDTH = 1920;
 export const REFERENCE_WORKSPACE_HEIGHT = 1080;
 export const DESKTOP_WORKSPACE_MIN_WIDTH = 901;
 export const REFERENCE_SCHEDULE_RIGHT_EDGE = 1448;
-export const CHARACTER_ASPECT_RATIO = 865 / 1819;
+export const CHARACTER_ASPECT_RATIO = 2988 / 4608;
 export const CHARACTER_VERTICAL_INSET = 24;
 export const CHARACTER_MAX_VIEWPORT_WIDTH_RATIO = 0.42;
 export const CHARACTER_RIGHT_INSET = 16;
-export const SCHEDULE_CHARACTER_GAP = 16;
+export const SCHEDULE_CHARACTER_GAP = 4;
 
 export type DesktopWorkspaceLayout = {
   scheduleScale: number;

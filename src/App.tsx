@@ -2,7 +2,7 @@ import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, KeyRound, LogOut, Plus, RefreshCw, Save, Sparkles, Trash2, UserPlus, Users, X } from 'lucide-react';
 import type { DraftLesson, DraftStudent, Lesson, Student, Subject } from './types';
-import zhongliTeacher from './assets/zhongli-teacher-clean.png';
+import zhongliTeacher from './assets/ultimate.png';
 import {
   addDays,
   getTodayIso,
