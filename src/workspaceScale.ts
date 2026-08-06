@@ -6,6 +6,7 @@ export const CHARACTER_ASPECT_RATIO = 2988 / 4608;
 export const CHARACTER_VERTICAL_INSET = 24;
 export const CHARACTER_MAX_VIEWPORT_WIDTH_RATIO = 0.30;
 export const CHARACTER_TRANSPARENT_LEFT_RATIO = 494 / 2988;
+export const CHARACTER_SCHEDULE_UNDERLAY_RATIO = 494 / 2988;
 export const CHARACTER_RIGHT_INSET = 16;
 export const SCHEDULE_CHARACTER_GAP = 4;
 
@@ -50,13 +51,16 @@ export function calculateDesktopWorkspaceLayout(
   const characterHeight = characterWidth / CHARACTER_ASPECT_RATIO;
   const characterTransparentLeftInset =
     characterWidth * CHARACTER_TRANSPARENT_LEFT_RATIO;
+  const characterScheduleUnderlay =
+    characterWidth * CHARACTER_SCHEDULE_UNDERLAY_RATIO;
   const scheduleWidth = Math.max(
     1,
     width
       - characterWidth
       - CHARACTER_RIGHT_INSET
       - SCHEDULE_CHARACTER_GAP
-      + characterTransparentLeftInset,
+      + characterTransparentLeftInset
+      + characterScheduleUnderlay,
   );
   const scheduleScale = scheduleWidth / REFERENCE_SCHEDULE_RIGHT_EDGE;
 

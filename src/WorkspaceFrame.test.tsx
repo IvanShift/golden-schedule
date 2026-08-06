@@ -72,12 +72,12 @@ describe('WorkspaceFrame', () => {
 
     const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
     expect(viewport?.dataset.workspaceMode).toBe('desktop');
-    expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(0.980130467, 6);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-scaled-width').replace('px', ''))).toBeCloseTo(1419.228916, 6);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-scaled-height').replace('px', ''))).toBeCloseTo(1058.540904, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(1.045896292, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-scaled-width').replace('px', ''))).toBeCloseTo(1514.457831, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-scaled-height').replace('px', ''))).toBeCloseTo(1129.567996, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-width').replace('px', ''))).toBeCloseTo(576, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-height').replace('px', ''))).toBeCloseTo(888.289157, 6);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''))).toBeCloseTo(1419.228916, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''))).toBeCloseTo(1514.457831, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-right').replace('px', ''))).toBe(16);
     expect(container.querySelector('.workspace-scroll-content')).not.toBeNull();
   });
@@ -94,7 +94,7 @@ describe('WorkspaceFrame', () => {
 
     expect(viewport?.style.getPropertyValue('--workspace-scale')).toBe(initialScheduleScale);
     expect(viewport?.style.getPropertyValue('--workspace-scaled-width')).toBe(initialScheduleWidth);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''))).toBeCloseTo(1135.383133, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''))).toBeCloseTo(1211.566265, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-width').replace('px', ''))).toBeCloseTo(460.8, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-height').replace('px', ''))).toBeCloseTo(710.631325, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-right').replace('px', ''))).toBeCloseTo(12.8, 6);
@@ -110,7 +110,7 @@ describe('WorkspaceFrame', () => {
     setViewport(2400, 1080);
     await act(async () => window.dispatchEvent(new Event('resize')));
 
-    expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(1.248935313, 6);
+    expect(Number(viewport?.style.getPropertyValue('--workspace-scale'))).toBeCloseTo(1.327117864, 6);
     expect(viewport?.style.getPropertyValue('--workspace-character-width')).toBe(initialCharacterWidth);
     expect(viewport?.style.getPropertyValue('--workspace-character-height')).toBe(initialCharacterHeight);
   });
@@ -146,7 +146,7 @@ describe('WorkspaceFrame', () => {
     await act(async () => ControllableResizeObserver.instances[0].trigger());
 
     const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
-    const scale = 0.6933366060928798;
+    const scale = 0.7401262508597928;
     expect(Number(viewport?.style.getPropertyValue('--workspace-content-height').replace('px', ''))).toBeCloseTo(1400 * scale, 6);
   });
 
