@@ -115,6 +115,13 @@ button {
   padding: 14px 0 40px;
 }
 
+@media (min-width: 901px) {
+  .app-shell {
+    width: min(1784px, calc(100% - 32px));
+    margin: 0 auto 0 16px;
+  }
+}
+
 .layout-shell {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(250px, 330px);

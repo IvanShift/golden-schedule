@@ -172,4 +172,13 @@ describe('WorkspaceFrame', () => {
     expect(styles).toMatch(/\.workspace-character\s*\{[^}]*width:\s*100%[^}]*height:\s*100%/s);
     expect(styles).toMatch(/\.workspace-character img\s*\{[^}]*object-fit:\s*contain[^}]*object-position:\s*50% 100%/s);
   });
+
+  it('fills the marked desktop width while preserving the mobile shell', () => {
+    expect(styles).toMatch(
+      /@media\s*\(min-width:\s*901px\)[\s\S]*?\.app-shell\s*\{[^}]*width:\s*min\(1784px,\s*calc\(100%\s*-\s*32px\)\)[^}]*margin:\s*0\s+auto\s+0\s+16px/s,
+    );
+    expect(styles).toMatch(
+      /@media\s*\(max-width:\s*760px\)[\s\S]*?\.app-shell\s*\{[^}]*width:\s*min\(100%\s*-\s*20px,\s*1500px\)/s,
+    );
+  });
 });
