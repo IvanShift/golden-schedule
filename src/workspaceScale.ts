@@ -7,7 +7,8 @@ export const CHARACTER_VERTICAL_INSET = 24;
 export const CHARACTER_MAX_VIEWPORT_WIDTH_RATIO = 0.30;
 export const CHARACTER_TRANSPARENT_LEFT_RATIO = 494 / 2988;
 export const CHARACTER_SCHEDULE_UNDERLAY_RATIO = 494 / 2988;
-export const CHARACTER_RIGHT_INSET = 16;
+export const CHARACTER_LAYOUT_RIGHT_INSET = 16;
+export const CHARACTER_DISPLAY_RIGHT_INSET = -16;
 export const SCHEDULE_CHARACTER_GAP = 4;
 
 export type DesktopWorkspaceLayout = {
@@ -57,7 +58,7 @@ export function calculateDesktopWorkspaceLayout(
     1,
     width
       - characterWidth
-      - CHARACTER_RIGHT_INSET
+      - CHARACTER_LAYOUT_RIGHT_INSET
       - SCHEDULE_CHARACTER_GAP
       + characterTransparentLeftInset
       + characterScheduleUnderlay,
@@ -100,7 +101,7 @@ export function calculateZoomAwareWorkspaceLayout(
     scheduleViewportWidth: normalizedLayout.scheduleWidth / relativeZoom,
     characterWidth: normalizedLayout.characterWidth / relativeZoom,
     characterHeight: normalizedLayout.characterHeight / relativeZoom,
-    characterRightInset: CHARACTER_RIGHT_INSET / relativeZoom,
+    characterRightInset: CHARACTER_DISPLAY_RIGHT_INSET / relativeZoom,
     relativeZoom,
   };
 }

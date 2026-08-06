@@ -7,7 +7,7 @@ import {
 } from 'react';
 import {
   calculateZoomAwareWorkspaceLayout,
-  CHARACTER_RIGHT_INSET,
+  CHARACTER_LAYOUT_RIGHT_INSET,
   isDesktopWorkspace,
   REFERENCE_WORKSPACE_HEIGHT,
   REFERENCE_WORKSPACE_WIDTH,
@@ -44,7 +44,7 @@ const MOBILE_WORKSPACE_LAYOUT: ZoomAwareWorkspaceLayout = {
   scheduleViewportWidth: REFERENCE_WORKSPACE_WIDTH,
   characterWidth: 0,
   characterHeight: 0,
-  characterRightInset: CHARACTER_RIGHT_INSET,
+  characterRightInset: CHARACTER_LAYOUT_RIGHT_INSET,
   relativeZoom: 1,
 };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CHARACTER_RIGHT_INSET,
+  CHARACTER_LAYOUT_RIGHT_INSET,
   CHARACTER_TRANSPARENT_LEFT_RATIO,
   SCHEDULE_CHARACTER_GAP,
   calculateDesktopWorkspaceLayout,
@@ -48,7 +48,7 @@ describe('independent desktop workspace layout', () => {
   it('extends one transparent-band width beneath the character layer', () => {
     const viewportWidth = 1920;
     const layout = calculateDesktopWorkspaceLayout(viewportWidth, 1080);
-    const characterFrameLeft = viewportWidth - layout.characterWidth - CHARACTER_RIGHT_INSET;
+    const characterFrameLeft = viewportWidth - layout.characterWidth - CHARACTER_LAYOUT_RIGHT_INSET;
     const firstVisibleCharacterPixel =
       characterFrameLeft + layout.characterWidth * CHARACTER_TRANSPARENT_LEFT_RATIO;
     const expectedUnderlay =
@@ -92,7 +92,7 @@ describe('zoom-aware desktop workspace layout', () => {
     expect(layout.scheduleViewportWidth).toBeCloseTo(1211.566265, 6);
     expect(layout.characterWidth).toBeCloseTo(460.8, 6);
     expect(layout.characterHeight).toBeCloseTo(710.631325, 6);
-    expect(layout.characterRightInset).toBeCloseTo(12.8, 6);
+    expect(layout.characterRightInset).toBeCloseTo(-12.8, 6);
   });
 
   it('uses the existing adaptive geometry when pixel ratio is unchanged', () => {
@@ -101,7 +101,7 @@ describe('zoom-aware desktop workspace layout', () => {
     expect(layout.relativeZoom).toBe(1);
     expect(layout.scheduleScale).toBeCloseTo(0.869278218, 6);
     expect(layout.scheduleViewportWidth).toBeCloseTo(layout.scheduleWidth, 6);
-    expect(layout.characterRightInset).toBe(16);
+    expect(layout.characterRightInset).toBe(-16);
   });
 
   it.each([
@@ -118,6 +118,17 @@ describe('zoom-aware desktop workspace layout', () => {
 
     expect(layout.relativeZoom).toBe(1);
     expect(layout.scheduleViewportWidth).toBeCloseTo(layout.scheduleWidth, 6);
-    expect(layout.characterRightInset).toBe(16);
+    expect(layout.characterRightInset).toBe(-16);
+  });
+
+  it('moves only the character frame 32 pixels right at normal zoom', () => {
+    const layout = calculateZoomAwareWorkspaceLayout(1920, 1080, 1, 1);
+
+    expect(layout.scheduleWidth).toBeCloseTo(1514.457831, 6);
+    expect(layout.scheduleScale).toBeCloseTo(1.045896292, 6);
+    expect(layout.characterWidth).toBeCloseTo(576, 6);
+    expect(layout.characterHeight).toBeCloseTo(888.289157, 6);
+    expect(layout.characterRightInset).toBe(-16);
+    expect(CHARACTER_LAYOUT_RIGHT_INSET - layout.characterRightInset).toBe(32);
   });
 });
