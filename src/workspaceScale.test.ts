@@ -84,6 +84,43 @@ describe('independent desktop workspace layout', () => {
 });
 
 describe('zoom-aware desktop workspace layout', () => {
+  it.each([
+    -0.01,
+    1.01,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+  ])('falls back to the light ratio for invalid visible-left ratio %s', (invalidRatio) => {
+    const viewportWidth = 1920;
+    const defaultLayout = calculateZoomAwareWorkspaceLayout(
+      viewportWidth,
+      1080,
+      1,
+      1,
+    );
+    const layout = calculateZoomAwareWorkspaceLayout(
+      viewportWidth,
+      1080,
+      1,
+      1,
+      invalidRatio,
+    );
+    const firstVisibleCharacterPixel =
+      viewportWidth
+      - layout.characterWidth
+      - layout.characterRightInset
+      + layout.characterWidth * CHARACTER_VISIBLE_LEFT_RATIO;
+
+    expect(layout.characterRightInset).toBeCloseTo(
+      defaultLayout.characterRightInset,
+      12,
+    );
+    expect(firstVisibleCharacterPixel).toBeCloseTo(
+      layout.scheduleViewportWidth + SCHEDULE_CHARACTER_GAP,
+      6,
+    );
+  });
+
   it('changes only character positioning for a different visible-left ratio', () => {
     const darkVisibleLeftRatio = 0.03;
     const lightLayout = calculateZoomAwareWorkspaceLayout(1536, 864, 1.25, 1);
