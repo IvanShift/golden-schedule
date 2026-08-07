@@ -1,7 +1,7 @@
 # Dark Brown Theme Design
 
 **Date:** 2026-08-07
-**Status:** Approved in conversation; awaiting document review
+**Status:** Approved
 
 ## Goal
 
