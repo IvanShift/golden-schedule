@@ -9,6 +9,7 @@
   --surface-control: rgba(255, 251, 240, 0.92);
   --surface-control-hover: #fff8e6;
   --surface-field: rgba(255, 255, 255, 0.88);
+  --surface-disabled: rgba(235, 225, 208, 0.96);
   --surface-subtle: rgba(255, 255, 255, 0.42);
   --surface-group: rgba(255, 255, 255, 0.34);
   --surface-segmented: rgba(255, 255, 255, 0.54);
@@ -18,10 +19,12 @@
   --text-heading: #2a1b15;
   --text-secondary: #5d4631;
   --text-muted: #74501f;
+  --text-disabled: #6e6255;
   --text-accent: #8a6022;
   --accent-muted: #b18434;
   --text-on-accent: #fff9e8;
   --border-default: rgba(172, 126, 47, 0.38);
+  --border-disabled: rgba(132, 108, 79, 0.4);
   --border-panel: rgba(173, 127, 48, 0.34);
   --border-soft: rgba(172, 126, 47, 0.24);
   --border-softer: rgba(172, 126, 47, 0.22);
@@ -107,6 +110,7 @@
   --surface-control: rgba(53, 35, 25, 0.96);
   --surface-control-hover: #463022;
   --surface-field: rgba(25, 16, 12, 0.92);
+  --surface-disabled: rgba(34, 25, 20, 0.96);
   --surface-subtle: rgba(111, 75, 44, 0.18);
   --surface-group: rgba(111, 75, 44, 0.14);
   --surface-segmented: rgba(17, 11, 8, 0.55);
@@ -116,10 +120,12 @@
   --text-heading: #f4e7d2;
   --text-secondary: #d4c0a8;
   --text-muted: #bca68e;
+  --text-disabled: #a99581;
   --text-accent: #d7a958;
   --accent-muted: #d7a958;
   --text-on-accent: #1b110c;
   --border-default: rgba(139, 94, 55, 0.72);
+  --border-disabled: rgba(105, 81, 63, 0.72);
   --border-panel: rgba(139, 94, 55, 0.64);
   --border-soft: rgba(111, 75, 44, 0.55);
   --border-softer: rgba(111, 75, 44, 0.44);
@@ -950,6 +956,11 @@ p {
   box-shadow: var(--shadow-accent);
 }
 
+.segmented-control label:focus-within {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
 .segmented-control input {
   position: absolute;
   opacity: 0;
@@ -1146,6 +1157,19 @@ p {
 .student-group li .icon-button {
   flex: 0 0 auto;
   color: var(--danger-text);
+}
+
+button:disabled:not(.slot),
+input:disabled:not([type='radio']),
+select:disabled,
+textarea:disabled {
+  border-color: var(--border-disabled);
+  background: var(--surface-disabled);
+  color: var(--text-disabled);
+  -webkit-text-fill-color: var(--text-disabled);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 1;
 }
 
 .empty-students {

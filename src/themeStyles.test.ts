@@ -34,4 +34,14 @@ describe('theme stylesheet contract', () => {
     expect(styles).toMatch(/\.lesson-card\.subject-physics[^}]*background:\s*var\(--lesson-physics-background\)/s);
     expect(styles).toMatch(/\.modal-backdrop\s*\{[^}]*background:\s*var\(--modal-backdrop\)/s);
   });
+
+  it('uses themed readable colors for disabled buttons and fields', () => {
+    expect(styles).toMatch(/:root\s*\{[^}]*--surface-disabled:[^;]+;[^}]*--text-disabled:[^;]+;[^}]*--border-disabled:/s);
+    expect(styles).toMatch(/:root\[data-theme=['"]dark['"]\]\s*\{[^}]*--surface-disabled:[^;]+;[^}]*--text-disabled:[^;]+;[^}]*--border-disabled:/s);
+    expect(styles).toMatch(/button:disabled:not\(\.slot\),\s*input:disabled:not\(\[type=['"]radio['"]\]\),\s*select:disabled,\s*textarea:disabled\s*\{[^}]*border-color:\s*var\(--border-disabled\)[^}]*background:\s*var\(--surface-disabled\)[^}]*color:\s*var\(--text-disabled\)[^}]*-webkit-text-fill-color:\s*var\(--text-disabled\)[^}]*box-shadow:\s*none[^}]*cursor:\s*not-allowed[^}]*opacity:\s*1/s);
+  });
+
+  it('shows segmented radio focus on its visible label', () => {
+    expect(styles).toMatch(/\.segmented-control label:focus-within\s*\{[^}]*outline:\s*3px solid var\(--focus-ring\)[^}]*outline-offset:\s*1px/s);
+  });
 });
