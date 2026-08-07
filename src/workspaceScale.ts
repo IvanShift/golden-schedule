@@ -85,6 +85,7 @@ export function calculateZoomAwareWorkspaceLayout(
   height: number,
   currentPixelRatio: number,
   initialPixelRatio: number,
+  characterVisibleLeftRatio = CHARACTER_VISIBLE_LEFT_RATIO,
 ): ZoomAwareWorkspaceLayout {
   const candidateZoom =
     isPositiveFinite(currentPixelRatio) && isPositiveFinite(initialPixelRatio)
@@ -96,8 +97,14 @@ export function calculateZoomAwareWorkspaceLayout(
     normalizedViewportWidth,
     height * relativeZoom,
   );
+  const safeCharacterVisibleLeftRatio =
+    Number.isFinite(characterVisibleLeftRatio)
+    && characterVisibleLeftRatio >= 0
+    && characterVisibleLeftRatio <= 1
+      ? characterVisibleLeftRatio
+      : CHARACTER_VISIBLE_LEFT_RATIO;
   const normalizedCharacterVisibleLeftInset =
-    normalizedLayout.characterWidth * CHARACTER_VISIBLE_LEFT_RATIO;
+    normalizedLayout.characterWidth * safeCharacterVisibleLeftRatio;
   const normalizedCharacterRightInset =
     normalizedViewportWidth
     - normalizedLayout.characterWidth

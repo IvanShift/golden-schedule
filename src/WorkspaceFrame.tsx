@@ -8,6 +8,7 @@ import {
 import {
   calculateZoomAwareWorkspaceLayout,
   CHARACTER_LAYOUT_RIGHT_INSET,
+  CHARACTER_VISIBLE_LEFT_RATIO,
   isDesktopWorkspace,
   REFERENCE_WORKSPACE_HEIGHT,
   REFERENCE_WORKSPACE_WIDTH,
@@ -23,6 +24,7 @@ type ViewportState = {
 export type WorkspaceFrameProps = PropsWithChildren<{
   characterSrc: string;
   characterAlt: string;
+  characterVisibleLeftRatio?: number;
 }>;
 
 type WorkspaceStyle = CSSProperties & Record<
@@ -58,6 +60,7 @@ export function WorkspaceFrame({
   children,
   characterSrc,
   characterAlt,
+  characterVisibleLeftRatio = CHARACTER_VISIBLE_LEFT_RATIO,
 }: WorkspaceFrameProps): JSX.Element {
   const initialPixelRatio = useRef(getDevicePixelRatio()).current;
   const [viewport, setViewport] = useState<ViewportState>(() => ({
@@ -100,6 +103,7 @@ export function WorkspaceFrame({
         viewport.height,
         viewport.devicePixelRatio,
         initialPixelRatio,
+        characterVisibleLeftRatio,
       )
     : MOBILE_WORKSPACE_LAYOUT;
   const scaledContentHeight = logicalContentHeight * layout.scheduleScale;

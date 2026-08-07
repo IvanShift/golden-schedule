@@ -84,6 +84,33 @@ describe('independent desktop workspace layout', () => {
 });
 
 describe('zoom-aware desktop workspace layout', () => {
+  it('changes only character positioning for a different visible-left ratio', () => {
+    const darkVisibleLeftRatio = 0.03;
+    const lightLayout = calculateZoomAwareWorkspaceLayout(1536, 864, 1.25, 1);
+    const darkLayout = calculateZoomAwareWorkspaceLayout(
+      1536,
+      864,
+      1.25,
+      1,
+      darkVisibleLeftRatio,
+    );
+    const firstDarkPixel =
+      1536
+      - darkLayout.characterWidth
+      - darkLayout.characterRightInset
+      + darkLayout.characterWidth * darkVisibleLeftRatio;
+
+    expect(darkLayout.scheduleScale).toBe(lightLayout.scheduleScale);
+    expect(darkLayout.scheduleWidth).toBe(lightLayout.scheduleWidth);
+    expect(darkLayout.characterWidth).toBe(lightLayout.characterWidth);
+    expect(darkLayout.characterHeight).toBe(lightLayout.characterHeight);
+    expect(darkLayout.characterRightInset).not.toBe(lightLayout.characterRightInset);
+    expect(firstDarkPixel).toBeCloseTo(
+      darkLayout.scheduleViewportWidth + SCHEDULE_CHARACTER_GAP / darkLayout.relativeZoom,
+      6,
+    );
+  });
+
   it('keeps normalized schedule geometry and inversely sizes the character at 125 percent zoom', () => {
     const layout = calculateZoomAwareWorkspaceLayout(1536, 864, 1.25, 1);
 

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceFrame } from './WorkspaceFrame';
+import { SCHEDULE_CHARACTER_GAP } from './workspaceScale';
 
 const styles = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
 
@@ -40,10 +41,14 @@ describe('WorkspaceFrame', () => {
   let container: HTMLDivElement;
   let root: Root;
 
-  async function renderFrame() {
+  async function renderFrame(characterVisibleLeftRatio?: number) {
     await act(async () => {
       root.render(
-        <WorkspaceFrame characterSrc="character.png" characterAlt="Tutor character">
+        <WorkspaceFrame
+          characterSrc="character.png"
+          characterAlt="Tutor character"
+          characterVisibleLeftRatio={characterVisibleLeftRatio}
+        >
           <main>Schedule</main>
         </WorkspaceFrame>,
       );
@@ -82,6 +87,28 @@ describe('WorkspaceFrame', () => {
       Number(viewport?.style.getPropertyValue('--workspace-character-right').replace('px', '')),
     ).toBeCloseTo(-112.192771084337, 6);
     expect(container.querySelector('.workspace-scroll-content')).not.toBeNull();
+  });
+
+  it('publishes a ratio-specific inset without changing character dimensions', async () => {
+    const visibleLeftRatio = 0.03;
+    setViewport(1920, 1080);
+    await renderFrame(visibleLeftRatio);
+
+    const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
+    const scheduleWidth = Number(
+      viewport?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''),
+    );
+    const characterWidth = Number(
+      viewport?.style.getPropertyValue('--workspace-character-width').replace('px', ''),
+    );
+    const characterRight = Number(
+      viewport?.style.getPropertyValue('--workspace-character-right').replace('px', ''),
+    );
+    const firstVisiblePixel =
+      1920 - characterWidth - characterRight + characterWidth * visibleLeftRatio;
+
+    expect(characterWidth).toBeCloseTo(576, 6);
+    expect(firstVisiblePixel).toBeCloseTo(scheduleWidth + SCHEDULE_CHARACTER_GAP, 6);
   });
 
   it('lets browser zoom scale the schedule while inversely correcting the character', async () => {
