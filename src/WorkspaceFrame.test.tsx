@@ -78,7 +78,9 @@ describe('WorkspaceFrame', () => {
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-width').replace('px', ''))).toBeCloseTo(576, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-height').replace('px', ''))).toBeCloseTo(888.289157, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''))).toBeCloseTo(1514.457831, 6);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-character-right').replace('px', ''))).toBe(-16);
+    expect(
+      Number(viewport?.style.getPropertyValue('--workspace-character-right').replace('px', '')),
+    ).toBeCloseTo(-112.192771084337, 6);
     expect(container.querySelector('.workspace-scroll-content')).not.toBeNull();
   });
 
@@ -97,7 +99,9 @@ describe('WorkspaceFrame', () => {
     expect(Number(viewport?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''))).toBeCloseTo(1211.566265, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-width').replace('px', ''))).toBeCloseTo(460.8, 6);
     expect(Number(viewport?.style.getPropertyValue('--workspace-character-height').replace('px', ''))).toBeCloseTo(710.631325, 6);
-    expect(Number(viewport?.style.getPropertyValue('--workspace-character-right').replace('px', ''))).toBeCloseTo(-12.8, 6);
+    expect(
+      Number(viewport?.style.getPropertyValue('--workspace-character-right').replace('px', '')),
+    ).toBeCloseTo(-89.7542168674699, 6);
   });
 
   it('changes only the schedule scale on a width-only resize', async () => {
@@ -121,6 +125,7 @@ describe('WorkspaceFrame', () => {
 
     const viewport = container.querySelector<HTMLElement>('.workspace-viewport');
     expect(viewport?.dataset.workspaceMode).toBe('mobile');
+    expect(viewport?.style.getPropertyValue('--workspace-character-right')).toBe('16px');
     expect(container.querySelector('.workspace-character')).not.toBeNull();
   });
 

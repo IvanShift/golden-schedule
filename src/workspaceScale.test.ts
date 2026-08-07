@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHARACTER_LAYOUT_RIGHT_INSET,
   CHARACTER_TRANSPARENT_LEFT_RATIO,
+  CHARACTER_VISIBLE_LEFT_RATIO,
   SCHEDULE_CHARACTER_GAP,
   calculateDesktopWorkspaceLayout,
   calculateZoomAwareWorkspaceLayout,
@@ -92,7 +93,18 @@ describe('zoom-aware desktop workspace layout', () => {
     expect(layout.scheduleViewportWidth).toBeCloseTo(1211.566265, 6);
     expect(layout.characterWidth).toBeCloseTo(460.8, 6);
     expect(layout.characterHeight).toBeCloseTo(710.631325, 6);
-    expect(layout.characterRightInset).toBeCloseTo(-12.8, 6);
+    expect(layout.characterRightInset).toBeCloseTo(-89.7542168674699, 6);
+
+    const firstVisibleCharacterPixel =
+      1536
+      - layout.characterWidth
+      - layout.characterRightInset
+      + layout.characterWidth * CHARACTER_VISIBLE_LEFT_RATIO;
+
+    expect(firstVisibleCharacterPixel).toBeCloseTo(
+      layout.scheduleViewportWidth + SCHEDULE_CHARACTER_GAP / layout.relativeZoom,
+      6,
+    );
   });
 
   it('uses the existing adaptive geometry when pixel ratio is unchanged', () => {
@@ -101,7 +113,7 @@ describe('zoom-aware desktop workspace layout', () => {
     expect(layout.relativeZoom).toBe(1);
     expect(layout.scheduleScale).toBeCloseTo(0.869278218, 6);
     expect(layout.scheduleViewportWidth).toBeCloseTo(layout.scheduleWidth, 6);
-    expect(layout.characterRightInset).toBe(-16);
+    expect(layout.characterRightInset).toBeCloseTo(-90.8273092369477, 6);
   });
 
   it.each([
@@ -118,17 +130,26 @@ describe('zoom-aware desktop workspace layout', () => {
 
     expect(layout.relativeZoom).toBe(1);
     expect(layout.scheduleViewportWidth).toBeCloseTo(layout.scheduleWidth, 6);
-    expect(layout.characterRightInset).toBe(-16);
+    expect(layout.characterRightInset).toBeCloseTo(-112.192771084337, 6);
   });
 
-  it('moves only the character frame 32 pixels right at normal zoom', () => {
-    const layout = calculateZoomAwareWorkspaceLayout(1920, 1080, 1, 1);
+  it('places the first visible character pixel four pixels after the schedule', () => {
+    const viewportWidth = 1920;
+    const layout = calculateZoomAwareWorkspaceLayout(viewportWidth, 1080, 1, 1);
+    const firstVisibleCharacterPixel =
+      viewportWidth
+      - layout.characterWidth
+      - layout.characterRightInset
+      + layout.characterWidth * CHARACTER_VISIBLE_LEFT_RATIO;
 
     expect(layout.scheduleWidth).toBeCloseTo(1514.457831, 6);
     expect(layout.scheduleScale).toBeCloseTo(1.045896292, 6);
     expect(layout.characterWidth).toBeCloseTo(576, 6);
     expect(layout.characterHeight).toBeCloseTo(888.289157, 6);
-    expect(layout.characterRightInset).toBe(-16);
-    expect(CHARACTER_LAYOUT_RIGHT_INSET - layout.characterRightInset).toBe(32);
+    expect(layout.characterRightInset).toBeCloseTo(-112.192771084337, 6);
+    expect(firstVisibleCharacterPixel).toBeCloseTo(
+      layout.scheduleViewportWidth + SCHEDULE_CHARACTER_GAP,
+      6,
+    );
   });
 });
