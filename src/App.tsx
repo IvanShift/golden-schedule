@@ -19,6 +19,12 @@ import { supabase } from './supabaseClient';
 import { canEdit, loadCurrentAccessLevel, type AccessLevel } from './accessControl';
 import { findLessonConflicts, formatPriceKopecks, getLessonEndTime, getLessonTotalPriceKopecks, isLessonWithinSchedule } from './lessonRules';
 import { WorkspaceFrame } from './WorkspaceFrame';
+import {
+  applyTheme,
+  DEFAULT_THEME,
+  persistTheme,
+  type Theme,
+} from './theme';
 
 const dayFormatter = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' });
 const dateFormatter = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit' });
@@ -163,7 +169,12 @@ function sortStudents(students: Student[]) {
   });
 }
 
-export function App() {
+export type AppProps = {
+  initialTheme?: Theme;
+};
+
+export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
+  const [theme, setTheme] = useState<Theme>(initialTheme);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
@@ -185,6 +196,11 @@ export function App() {
   const [statusMessage, setStatusMessage] = useState('');
   const [lessonEditorError, setLessonEditorError] = useState('');
   const isEditor = canEdit(accessLevel);
+
+  useEffect(() => {
+    applyTheme(theme);
+    persistTheme(theme);
+  }, [theme]);
 
   async function refreshLessons() {
     setIsLoading(true);
