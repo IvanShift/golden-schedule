@@ -1,14 +1,190 @@
 :root {
-  color: #241914;
-  background:
-    linear-gradient(rgba(255, 250, 238, 0.9), rgba(255, 250, 238, 0.9)),
-    repeating-linear-gradient(135deg, rgba(180, 132, 52, 0.12) 0 1px, transparent 1px 28px),
-    #f6efe0;
+  color-scheme: light;
+  --page-background: linear-gradient(rgba(255, 250, 238, 0.9), rgba(255, 250, 238, 0.9)), repeating-linear-gradient(135deg, rgba(180, 132, 52, 0.12) 0 1px, transparent 1px 28px), #f6efe0;
+  --page-overlay: linear-gradient(90deg, rgba(32, 21, 16, 0.09), transparent 18%, transparent 82%, rgba(32, 21, 16, 0.09)), linear-gradient(180deg, rgba(47, 77, 71, 0.11), transparent 220px);
+  --surface-panel: linear-gradient(130deg, rgba(255, 251, 240, 0.95), rgba(236, 220, 181, 0.9)), repeating-linear-gradient(90deg, rgba(176, 128, 45, 0.12) 0 1px, transparent 1px 34px);
+  --surface-login: linear-gradient(130deg, rgba(255, 251, 240, 0.96), rgba(236, 220, 181, 0.92)), repeating-linear-gradient(90deg, rgba(176, 128, 45, 0.12) 0 1px, transparent 1px 34px);
+  --surface-panel-strong: linear-gradient(rgba(255, 251, 240, 0.97), rgba(255, 251, 240, 0.97)), repeating-linear-gradient(135deg, rgba(176, 128, 45, 0.12) 0 1px, transparent 1px 24px);
+  --surface-toolbar: rgba(255, 251, 240, 0.78);
+  --surface-control: rgba(255, 251, 240, 0.92);
+  --surface-control-hover: #fff8e6;
+  --surface-field: rgba(255, 255, 255, 0.88);
+  --surface-subtle: rgba(255, 255, 255, 0.42);
+  --surface-group: rgba(255, 255, 255, 0.34);
+  --surface-segmented: rgba(255, 255, 255, 0.54);
+  --surface-student-input: rgba(255, 255, 255, 0.74);
+  --surface-item: rgba(255, 251, 240, 0.78);
+  --text-primary: #241914;
+  --text-heading: #2a1b15;
+  --text-secondary: #5d4631;
+  --text-muted: #74501f;
+  --text-accent: #8a6022;
+  --accent-muted: #b18434;
+  --text-on-accent: #fff9e8;
+  --border-default: rgba(172, 126, 47, 0.38);
+  --border-panel: rgba(173, 127, 48, 0.34);
+  --border-soft: rgba(172, 126, 47, 0.24);
+  --border-softer: rgba(172, 126, 47, 0.22);
+  --border-input-subtle: rgba(172, 126, 47, 0.28);
+  --border-item: rgba(177, 132, 52, 0.22);
+  --border-empty: rgba(177, 132, 52, 0.36);
+  --border-strong: rgba(172, 126, 47, 0.45);
+  --border-accent: #d7a33d;
+  --focus-ring: rgba(215, 163, 61, 0.2);
+  --shadow-panel: 0 18px 45px rgba(55, 34, 18, 0.12);
+  --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  --shadow-control-inset: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --shadow-card: 0 12px 24px rgba(55, 34, 18, 0.18);
+  --shadow-accent: 0 8px 16px rgba(94, 55, 20, 0.18);
+  --shadow-character: drop-shadow(0 20px 22px rgba(0, 0, 0, 0.32));
+  --accent-background: linear-gradient(180deg, #d7a33d, #a66e22);
+  --danger-text: #8b3d2c;
+  --danger-border: rgba(139, 61, 44, 0.34);
+  --danger-background: rgba(139, 61, 44, 0.08);
+  --error-border: rgba(139, 61, 44, 0.28);
+  --error-background: rgba(255, 243, 223, 0.82);
+  --error-text: #8b3d2c;
+  --status-background: #fff3df;
+  --status-text: #8a3e16;
+  --storage-border: rgba(177, 132, 52, 0.48);
+  --storage-background: linear-gradient(180deg, rgba(255, 246, 220, 0.94), rgba(232, 191, 95, 0.28)), rgba(255, 251, 240, 0.86);
+  --storage-text: #6f451b;
+  --storage-online-border: rgba(215, 163, 61, 0.68);
+  --storage-online-background: linear-gradient(180deg, rgba(255, 242, 198, 0.96), rgba(190, 126, 36, 0.38)), rgba(255, 251, 240, 0.92);
+  --storage-online-text: #5f3516;
+  --calendar-background: linear-gradient(rgba(255, 252, 244, 0.92), rgba(255, 252, 244, 0.92)), #fffaf0;
+  --calendar-art-horizontal: linear-gradient(90deg, rgba(255, 252, 244, 0.22) 0%, rgba(255, 252, 244, 0.34) 58%, rgba(255, 252, 244, 0.56) 100%);
+  --calendar-art-vertical: linear-gradient(180deg, rgba(236, 220, 181, 0.36), rgba(255, 252, 244, 0.2) 44%, rgba(255, 252, 244, 0.5));
+  --calendar-art-radial: radial-gradient(circle at 18% 0%, rgba(215, 163, 61, 0.28), transparent 36%);
+  --calendar-art-base: linear-gradient(180deg, #f0dfbf 0%, #fff5df 45%, #f8ead0 100%);
+  --calendar-art-opacity: 0.5;
+  --calendar-art-filter: none;
+  --calendar-header: linear-gradient(180deg, rgba(55, 35, 24, 0.98), rgba(88, 57, 32, 0.98)), #372318;
+  --calendar-header-border: rgba(221, 173, 74, 0.45);
+  --calendar-time-border: rgba(145, 103, 43, 0.4);
+  --calendar-day-border: rgba(232, 191, 95, 0.32);
+  --calendar-row-border: rgba(145, 103, 43, 0.38);
+  --calendar-time-text: #8a6022;
+  --calendar-time-heading: #e8bf5f;
+  --calendar-day-text: #fff5da;
+  --calendar-day-date: #d9bc7a;
+  --calendar-grid: rgba(145, 103, 43, 0.34);
+  --calendar-slot: rgba(255, 252, 244, 0.42);
+  --calendar-slot-hover: rgba(232, 191, 95, 0.14);
+  --lesson-english-background: linear-gradient(180deg, #fff5e7, #e2c8a6);
+  --lesson-english-border: rgba(101, 74, 49, 0.72);
+  --lesson-english-accent: #7d6042;
+  --lesson-physics-background: linear-gradient(180deg, #fff4c9, #f0cf7c);
+  --lesson-physics-border: rgba(184, 132, 37, 0.68);
+  --lesson-physics-accent: #d7a33d;
+  --lesson-card-background: #ffffff;
+  --lesson-card-label: #74501f;
+  --lesson-card-text: #241914;
+  --lesson-card-secondary: #4f3d2c;
+  --lesson-card-price: #3f2a16;
+  --lesson-english-label: #654a31;
+  --segmented-label: #6b5139;
+  --link-text: #7b501b;
+  --link-hover: #a66e22;
+  --modal-backdrop: rgba(31, 22, 18, 0.5);
+  color: var(--text-primary);
+  background: var(--page-background);
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page-background: linear-gradient(rgba(18, 12, 9, 0.94), rgba(18, 12, 9, 0.94)), repeating-linear-gradient(135deg, rgba(215, 169, 88, 0.07) 0 1px, transparent 1px 28px), #120c09;
+  --page-overlay: linear-gradient(90deg, rgba(0, 0, 0, 0.28), transparent 20%, transparent 80%, rgba(0, 0, 0, 0.34)), linear-gradient(180deg, rgba(111, 75, 44, 0.15), transparent 240px);
+  --surface-panel: linear-gradient(130deg, rgba(53, 35, 25, 0.97), rgba(30, 19, 14, 0.96)), repeating-linear-gradient(90deg, rgba(215, 169, 88, 0.07) 0 1px, transparent 1px 34px);
+  --surface-login: linear-gradient(130deg, rgba(53, 35, 25, 0.98), rgba(30, 19, 14, 0.97)), repeating-linear-gradient(90deg, rgba(215, 169, 88, 0.07) 0 1px, transparent 1px 34px);
+  --surface-panel-strong: linear-gradient(rgba(43, 28, 20, 0.98), rgba(33, 22, 16, 0.98)), repeating-linear-gradient(135deg, rgba(215, 169, 88, 0.07) 0 1px, transparent 1px 24px);
+  --surface-toolbar: rgba(43, 28, 20, 0.94);
+  --surface-control: rgba(53, 35, 25, 0.96);
+  --surface-control-hover: #463022;
+  --surface-field: rgba(25, 16, 12, 0.92);
+  --surface-subtle: rgba(111, 75, 44, 0.18);
+  --surface-group: rgba(111, 75, 44, 0.14);
+  --surface-segmented: rgba(17, 11, 8, 0.55);
+  --surface-student-input: rgba(17, 11, 8, 0.78);
+  --surface-item: rgba(53, 35, 25, 0.82);
+  --text-primary: #f4e7d2;
+  --text-heading: #f4e7d2;
+  --text-secondary: #d4c0a8;
+  --text-muted: #bca68e;
+  --text-accent: #d7a958;
+  --accent-muted: #d7a958;
+  --text-on-accent: #1b110c;
+  --border-default: rgba(139, 94, 55, 0.72);
+  --border-panel: rgba(139, 94, 55, 0.64);
+  --border-soft: rgba(111, 75, 44, 0.55);
+  --border-softer: rgba(111, 75, 44, 0.44);
+  --border-input-subtle: rgba(139, 94, 55, 0.58);
+  --border-item: rgba(111, 75, 44, 0.44);
+  --border-empty: rgba(139, 94, 55, 0.62);
+  --border-strong: rgba(169, 116, 67, 0.82);
+  --border-accent: #d7a958;
+  --focus-ring: rgba(240, 200, 117, 0.3);
+  --shadow-panel: 0 18px 45px rgba(0, 0, 0, 0.34);
+  --shadow-inset: inset 0 1px 0 rgba(240, 200, 117, 0.08);
+  --shadow-control-inset: inset 0 1px 0 rgba(240, 200, 117, 0.1);
+  --shadow-card: 0 12px 24px rgba(0, 0, 0, 0.32);
+  --shadow-accent: 0 8px 16px rgba(0, 0, 0, 0.28);
+  --shadow-character: drop-shadow(0 20px 24px rgba(0, 0, 0, 0.5));
+  --accent-background: linear-gradient(180deg, #d7a958, #9b6428);
+  --danger-text: #e2a08d;
+  --danger-border: rgba(201, 121, 99, 0.58);
+  --danger-background: rgba(125, 54, 39, 0.24);
+  --error-border: rgba(201, 121, 99, 0.58);
+  --error-background: rgba(125, 54, 39, 0.24);
+  --error-text: #e2a08d;
+  --status-background: #3b2418;
+  --status-text: #efbd72;
+  --storage-border: rgba(169, 116, 67, 0.72);
+  --storage-background: linear-gradient(180deg, rgba(71, 47, 32, 0.96), rgba(43, 28, 20, 0.96)), #2b1c14;
+  --storage-text: #e7c58e;
+  --storage-online-border: rgba(215, 169, 88, 0.76);
+  --storage-online-background: linear-gradient(180deg, rgba(82, 56, 32, 0.98), rgba(52, 34, 21, 0.98)), #352319;
+  --storage-online-text: #f0c875;
+  --calendar-background: linear-gradient(rgba(24, 15, 11, 0.88), rgba(24, 15, 11, 0.88)), #17100c;
+  --calendar-art-horizontal: linear-gradient(90deg, rgba(18, 12, 9, 0.64) 0%, rgba(25, 16, 12, 0.54) 58%, rgba(18, 12, 9, 0.76) 100%);
+  --calendar-art-vertical: linear-gradient(180deg, rgba(53, 35, 25, 0.48), rgba(18, 12, 9, 0.64) 48%, rgba(18, 12, 9, 0.82));
+  --calendar-art-radial: radial-gradient(circle at 18% 0%, rgba(215, 169, 88, 0.14), transparent 36%);
+  --calendar-art-base: linear-gradient(180deg, #332219 0%, #211610 48%, #120c09 100%);
+  --calendar-art-opacity: 0.72;
+  --calendar-art-filter: sepia(0.28) saturate(0.72) brightness(0.56) contrast(1.08);
+  --calendar-header: linear-gradient(180deg, #160d09, #332016), #160d09;
+  --calendar-header-border: rgba(215, 169, 88, 0.5);
+  --calendar-time-border: rgba(139, 94, 55, 0.52);
+  --calendar-day-border: rgba(215, 169, 88, 0.32);
+  --calendar-row-border: rgba(139, 94, 55, 0.5);
+  --calendar-time-text: #d7a958;
+  --calendar-time-heading: #f0c875;
+  --calendar-day-text: #f4e7d2;
+  --calendar-day-date: #d7a958;
+  --calendar-grid: rgba(139, 94, 55, 0.5);
+  --calendar-slot: rgba(43, 28, 20, 0.52);
+  --calendar-slot-hover: rgba(215, 169, 88, 0.16);
+  --lesson-english-background: linear-gradient(180deg, #4a3324, #2c1d15);
+  --lesson-english-border: rgba(169, 122, 74, 0.82);
+  --lesson-english-accent: #a97a4a;
+  --lesson-physics-background: linear-gradient(180deg, #4a4025, #2d2819);
+  --lesson-physics-border: rgba(215, 169, 88, 0.78);
+  --lesson-physics-accent: #d7a958;
+  --lesson-card-background: #352319;
+  --lesson-card-label: #e1bd84;
+  --lesson-card-text: #f4e7d2;
+  --lesson-card-secondary: #d2bda4;
+  --lesson-card-price: #f0c875;
+  --lesson-english-label: #d8b997;
+  --segmented-label: #d4c0a8;
+  --link-text: #d7a958;
+  --link-hover: #f0c875;
+  --modal-backdrop: rgba(7, 4, 3, 0.72);
 }
 
 * {
@@ -26,9 +202,7 @@ body::before {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background:
-    linear-gradient(90deg, rgba(32, 21, 16, 0.09), transparent 18%, transparent 82%, rgba(32, 21, 16, 0.09)),
-    linear-gradient(180deg, rgba(47, 77, 71, 0.11), transparent 220px);
+  background: var(--page-overlay);
 }
 
 button,
@@ -106,7 +280,7 @@ button {
   height: 100%;
   object-fit: contain;
   object-position: 50% 100%;
-  filter: drop-shadow(0 20px 22px rgba(0, 0, 0, 0.32));
+  filter: var(--shadow-character);
 }
 
 .app-shell {
@@ -144,10 +318,8 @@ button {
 .calendar-toolbar,
 .status-message,
 .login-card {
-  border: 1px solid rgba(173, 127, 48, 0.34);
-  box-shadow:
-    0 18px 45px rgba(55, 34, 18, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  border: 1px solid var(--border-panel);
+  box-shadow: var(--shadow-panel), var(--shadow-inset);
 }
 
 .login-character {
@@ -171,7 +343,7 @@ button {
   display: block;
   object-fit: contain;
   object-position: 50% 50%;
-  filter: drop-shadow(0 20px 22px rgba(0, 0, 0, 0.32));
+  filter: var(--shadow-character);
 }
 
 .schedule-panel {
@@ -194,13 +366,9 @@ button {
   gap: 10px;
   border-radius: 8px;
   padding: 14px 18px;
-  background:
-    linear-gradient(130deg, rgba(255, 251, 240, 0.95), rgba(236, 220, 181, 0.9)),
-    repeating-linear-gradient(90deg, rgba(176, 128, 45, 0.12) 0 1px, transparent 1px 34px);
-  border: 1px solid rgba(173, 127, 48, 0.34);
-  box-shadow:
-    0 18px 45px rgba(55, 34, 18, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-panel);
+  box-shadow: var(--shadow-panel), var(--shadow-inset);
 }
 
 .login-card {
@@ -208,9 +376,7 @@ button {
   gap: 22px;
   border-radius: 8px;
   padding: 28px;
-  background:
-    linear-gradient(130deg, rgba(255, 251, 240, 0.96), rgba(236, 220, 181, 0.92)),
-    repeating-linear-gradient(90deg, rgba(176, 128, 45, 0.12) 0 1px, transparent 1px 34px);
+  background: var(--surface-login);
 }
 
 .login-copy {
@@ -220,7 +386,7 @@ button {
 
 .login-copy h1 {
   margin: 0;
-  color: #2a1b15;
+  color: var(--text-heading);
   font-size: clamp(30px, 5vw, 48px);
   line-height: 1;
   letter-spacing: 0;
@@ -234,30 +400,30 @@ button {
 .login-form label {
   display: grid;
   gap: 7px;
-  color: #5d4631;
+  color: var(--text-secondary);
   font-size: 14px;
   font-weight: 900;
 }
 
 .login-form input {
   width: 100%;
-  border: 1px solid rgba(172, 126, 47, 0.38);
+  border: 1px solid var(--border-default);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.88);
-  color: #241914;
+  background: var(--surface-field);
+  color: var(--text-primary);
   padding: 11px 12px;
 }
 
 .login-form input:focus {
-  border-color: #d7a33d;
-  outline: 3px solid rgba(215, 163, 61, 0.2);
+  border-color: var(--border-accent);
+  outline: 3px solid var(--focus-ring);
 }
 
 .auth-error {
-  border: 1px solid rgba(139, 61, 44, 0.28);
+  border: 1px solid var(--error-border);
   border-radius: 8px;
-  background: rgba(255, 243, 223, 0.82);
-  color: #8b3d2c;
+  background: var(--error-background);
+  color: var(--error-text);
   padding: 10px 12px;
   font-weight: 800;
 }
@@ -267,7 +433,7 @@ button {
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: #8a6022;
+  color: var(--text-accent);
   font-size: 13px;
   font-weight: 900;
   text-transform: uppercase;
@@ -275,7 +441,7 @@ button {
 }
 
 .hero-line {
-  color: #5d4631;
+  color: var(--text-secondary);
   font-size: 14px;
   font-weight: 800;
   text-align: right;
@@ -304,11 +470,11 @@ p {
 .primary-button,
 .danger-button {
   min-height: 42px;
-  border: 1px solid rgba(172, 126, 47, 0.45);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  background: rgba(255, 251, 240, 0.92);
-  color: #2a1b15;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  background: var(--surface-control);
+  color: var(--text-heading);
+  box-shadow: var(--shadow-control-inset);
 }
 
 .icon-button {
@@ -375,8 +541,19 @@ p {
 .today-button:hover,
 .price-toggle-button:hover,
 .primary-button:hover {
-  border-color: #d7a33d;
-  background: #fff8e6;
+  border-color: var(--border-accent);
+  background: var(--surface-control-hover);
+}
+
+.icon-button:focus-visible,
+.today-button:focus-visible,
+.price-toggle-button:focus-visible,
+.primary-button:focus-visible,
+.danger-button:focus-visible,
+.link-button:focus-visible {
+  border-color: var(--border-accent);
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 .calendar-toolbar {
@@ -386,8 +563,8 @@ p {
   gap: 16px;
   margin-bottom: 8px;
   border-radius: 8px;
-  background: rgba(255, 251, 240, 0.78);
-  color: #5d4631;
+  background: var(--surface-toolbar);
+  color: var(--text-secondary);
   padding: 9px 12px;
   backdrop-filter: blur(12px);
 }
@@ -399,7 +576,7 @@ p {
 }
 
 .calendar-toolbar strong {
-  color: #2a1b15;
+  color: var(--text-heading);
 }
 
 .storage-status {
@@ -410,23 +587,19 @@ p {
   min-height: 30px;
   display: inline-flex;
   align-items: center;
-  border: 1px solid rgba(177, 132, 52, 0.48);
+  border: 1px solid var(--storage-border);
   border-radius: 8px;
   padding: 0 12px;
-  background:
-    linear-gradient(180deg, rgba(255, 246, 220, 0.94), rgba(232, 191, 95, 0.28)),
-    rgba(255, 251, 240, 0.86);
-  color: #6f451b;
+  background: var(--storage-background);
+  color: var(--storage-text);
   font-size: 13px;
   font-weight: 900;
 }
 
 .storage-status[data-mode='online'] span {
-  border-color: rgba(215, 163, 61, 0.68);
-  background:
-    linear-gradient(180deg, rgba(255, 242, 198, 0.96), rgba(190, 126, 36, 0.38)),
-    rgba(255, 251, 240, 0.92);
-  color: #5f3516;
+  border-color: var(--storage-online-border);
+  background: var(--storage-online-background);
+  color: var(--storage-online-text);
 }
 
 .small-icon-button {
@@ -437,8 +610,8 @@ p {
 .status-message {
   margin: 0 0 12px;
   border-radius: 8px;
-  background: #fff3df;
-  color: #8a3e16;
+  background: var(--status-background);
+  color: var(--status-text);
   padding: 10px 12px;
   font-weight: 800;
 }
@@ -447,9 +620,7 @@ p {
   position: relative;
   overflow-x: auto;
   border-radius: 8px;
-  background:
-    linear-gradient(rgba(255, 252, 244, 0.92), rgba(255, 252, 244, 0.92)),
-    #fffaf0;
+  background: var(--calendar-background);
 }
 
 .calendar::before {
@@ -460,13 +631,14 @@ p {
   min-width: 850px;
   pointer-events: none;
   background:
-    linear-gradient(90deg, rgba(255, 252, 244, 0.22) 0%, rgba(255, 252, 244, 0.34) 58%, rgba(255, 252, 244, 0.56) 100%),
-    linear-gradient(180deg, rgba(236, 220, 181, 0.36), rgba(255, 252, 244, 0.2) 44%, rgba(255, 252, 244, 0.5)),
+    var(--calendar-art-horizontal),
+    var(--calendar-art-vertical),
     url("./assets/chibi-classroom-no-kinich.png") left top / auto min(100%, 945px) no-repeat,
     url("./assets/chibi-classroom-no-kinich.png") center / cover no-repeat,
-    radial-gradient(circle at 18% 0%, rgba(215, 163, 61, 0.28), transparent 36%),
-    linear-gradient(180deg, #f0dfbf 0%, #fff5df 45%, #f8ead0 100%);
-  opacity: 0.5;
+    var(--calendar-art-radial),
+    var(--calendar-art-base);
+  opacity: var(--calendar-art-opacity);
+  filter: var(--calendar-art-filter);
 }
 
 .calendar-grid {
@@ -481,10 +653,8 @@ p {
   position: sticky;
   top: 0;
   z-index: 4;
-  background:
-    linear-gradient(180deg, rgba(55, 35, 24, 0.98), rgba(88, 57, 32, 0.98)),
-    #372318;
-  border-bottom: 1px solid rgba(221, 173, 74, 0.45);
+  background: var(--calendar-header);
+  border-bottom: 1px solid var(--calendar-header-border);
 }
 
 .time-heading,
@@ -499,21 +669,21 @@ p {
 .time-heading,
 .time-cell {
   justify-content: center;
-  color: #8a6022;
+  color: var(--calendar-time-text);
   font-weight: 900;
-  border-right: 1px solid rgba(145, 103, 43, 0.4);
+  border-right: 1px solid var(--calendar-time-border);
 }
 
 .time-heading {
-  color: #e8bf5f;
+  color: var(--calendar-time-heading);
 }
 
 .day-heading {
   flex-direction: column;
   justify-content: center;
   gap: 3px;
-  border-right: 1px solid rgba(232, 191, 95, 0.32);
-  color: #fff5da;
+  border-right: 1px solid var(--calendar-day-border);
+  color: var(--calendar-day-text);
   text-transform: capitalize;
 }
 
@@ -523,14 +693,14 @@ p {
 }
 
 .day-heading span {
-  color: #d9bc7a;
+  color: var(--calendar-day-date);
   font-size: 13px;
   font-weight: 800;
 }
 
 .calendar-row {
   z-index: auto;
-  border-bottom: 1px solid rgba(145, 103, 43, 0.38);
+  border-bottom: 1px solid var(--calendar-row-border);
 }
 
 .calendar-row:last-child {
@@ -543,8 +713,8 @@ p {
   z-index: auto;
   overflow: visible;
   border: 0;
-  border-right: 1px solid rgba(145, 103, 43, 0.34);
-  background: rgba(255, 252, 244, 0.42);
+  border-right: 1px solid var(--calendar-grid);
+  background: var(--calendar-slot);
   padding: 0;
   text-align: left;
 }
@@ -555,7 +725,7 @@ p {
 
 .slot:hover,
 .slot:focus-visible {
-  background: rgba(232, 191, 95, 0.14);
+  background: var(--calendar-slot-hover);
   outline: none;
 }
 
@@ -565,7 +735,7 @@ p {
   min-height: 92px;
   display: grid;
   place-items: center;
-  color: #b18434;
+  color: var(--accent-muted);
   opacity: 0;
   transition: opacity 140ms ease;
 }
@@ -598,8 +768,8 @@ p {
   padding: 7px;
   border: 1px solid;
   border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 12px 24px rgba(55, 34, 18, 0.18);
+  background: var(--lesson-card-background);
+  box-shadow: var(--shadow-card);
 }
 
 .lesson-card::before {
@@ -607,66 +777,66 @@ p {
   position: absolute;
   inset: 0 0 auto;
   height: 4px;
-  background: #d7a33d;
+  background: var(--lesson-physics-accent);
 }
 
 .lesson-card span {
-  color: #74501f;
+  color: var(--lesson-card-label);
   font-size: 12px;
   font-weight: 900;
 }
 
 .lesson-card strong {
   grid-column: 1 / -1;
-  color: #241914;
+  color: var(--lesson-card-text);
   font-size: 14.3px;
   overflow-wrap: anywhere;
 }
 
 .lesson-card small {
   grid-column: 1 / -1;
-  color: #5d4631;
+  color: var(--lesson-card-secondary);
   font-size: 12.1px;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
 .lesson-card .lesson-price {
-  color: #3f2a16;
+  color: var(--lesson-card-price);
   font-weight: 900;
   line-height: 1.15;
 }
 
 .subject-english .lesson-card,
 .lesson-card.subject-english {
-  border-color: rgba(101, 74, 49, 0.72);
-  background: linear-gradient(180deg, #fff5e7, #e2c8a6);
+  border-color: var(--lesson-english-border);
+  background: var(--lesson-english-background);
 }
 
 .subject-english .lesson-card::before,
 .lesson-card.subject-english::before {
-  background: #7d6042;
+  background: var(--lesson-english-accent);
 }
 
 .subject-english .lesson-card span,
 .lesson-card.subject-english span {
-  color: #654a31;
+  color: var(--lesson-english-label);
 }
 
 .subject-english .lesson-card small,
 .lesson-card.subject-english small {
-  color: #4f3d2c;
+  color: var(--lesson-card-secondary);
 }
 
 .subject-physics .lesson-card,
 .lesson-card.subject-physics {
-  border-color: rgba(184, 132, 37, 0.68);
-  background: linear-gradient(180deg, #fff4c9, #f0cf7c);
+  border-color: var(--lesson-physics-border);
+  background: var(--lesson-physics-background);
 }
 
 .subject-physics .lesson-card::before,
 .lesson-card.subject-physics::before {
-  background: #d7a33d;
+  background: var(--lesson-physics-accent);
 }
 
 .calendar-state {
@@ -675,8 +845,8 @@ p {
   display: grid;
   place-items: center;
   min-width: 850px;
-  background: rgba(255, 251, 240, 0.78);
-  color: #5d4631;
+  background: var(--surface-toolbar);
+  color: var(--text-secondary);
   font-weight: 900;
 }
 
@@ -687,7 +857,7 @@ p {
   display: grid;
   place-items: center;
   padding: 18px;
-  background: rgba(31, 22, 18, 0.5);
+  background: var(--modal-backdrop);
 }
 
 .lesson-modal {
@@ -696,9 +866,7 @@ p {
   gap: 16px;
   padding: 20px;
   border-radius: 8px;
-  background:
-    linear-gradient(rgba(255, 251, 240, 0.97), rgba(255, 251, 240, 0.97)),
-    repeating-linear-gradient(135deg, rgba(176, 128, 45, 0.12) 0 1px, transparent 1px 24px);
+  background: var(--surface-panel-strong);
 }
 
 .lesson-modal header {
@@ -709,21 +877,21 @@ p {
 }
 
 .lesson-modal header p {
-  color: #8a6022;
+  color: var(--text-accent);
   font-size: 14px;
   font-weight: 800;
 }
 
 .lesson-modal h2 {
   margin-top: 3px;
-  color: #2a1b15;
+  color: var(--text-heading);
   font-size: 24px;
 }
 
 .lesson-modal label {
   display: grid;
   gap: 7px;
-  color: #5d4631;
+  color: var(--text-secondary);
   font-size: 14px;
   font-weight: 900;
 }
@@ -744,14 +912,14 @@ p {
 
 .time-fieldset legend {
   margin-bottom: 7px;
-  color: #5d4631;
+  color: var(--text-secondary);
   font-size: 14px;
   font-weight: 900;
 }
 
 .repeat-fieldset legend {
   margin-bottom: 7px;
-  color: #5d4631;
+  color: var(--text-secondary);
   font-size: 14px;
   font-weight: 900;
 }
@@ -760,9 +928,9 @@ p {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-  border: 1px solid rgba(172, 126, 47, 0.38);
+  border: 1px solid var(--border-default);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.54);
+  background: var(--surface-segmented);
   padding: 4px;
 }
 
@@ -771,15 +939,15 @@ p {
   display: grid;
   place-items: center;
   border-radius: 6px;
-  color: #6b5139;
+  color: var(--segmented-label);
   font-weight: 900;
   cursor: pointer;
 }
 
 .segmented-control label.is-active {
-  background: linear-gradient(180deg, #d7a33d, #a66e22);
-  color: #fff9e8;
-  box-shadow: 0 8px 16px rgba(94, 55, 20, 0.18);
+  background: var(--accent-background);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-accent);
 }
 
 .segmented-control input {
@@ -802,18 +970,18 @@ p {
 .lesson-modal select,
 .lesson-modal textarea {
   width: 100%;
-  border: 1px solid rgba(172, 126, 47, 0.38);
+  border: 1px solid var(--border-default);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.88);
-  color: #241914;
+  background: var(--surface-field);
+  color: var(--text-primary);
   padding: 11px 12px;
 }
 
 .lesson-modal input:focus,
 .lesson-modal select:focus,
 .lesson-modal textarea:focus {
-  border-color: #d7a33d;
-  outline: 3px solid rgba(215, 163, 61, 0.2);
+  border-color: var(--border-accent);
+  outline: 3px solid var(--focus-ring);
 }
 
 .lesson-modal textarea {
@@ -849,9 +1017,9 @@ p {
 }
 
 .primary-button {
-  border-color: #b18434;
-  background: linear-gradient(180deg, #d7a33d, #a66e22);
-  color: #fff9e8;
+  border-color: var(--accent-muted);
+  background: var(--accent-background);
+  color: var(--text-on-accent);
 }
 
 .link-button {
@@ -860,7 +1028,7 @@ p {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #7b501b;
+  color: var(--link-text);
   padding: 0;
   font-weight: 900;
   text-decoration: underline;
@@ -868,16 +1036,16 @@ p {
 }
 
 .link-button:hover {
-  color: #a66e22;
+  color: var(--link-hover);
 }
 
 .danger-button {
-  border-color: rgba(139, 61, 44, 0.34);
-  color: #8b3d2c;
+  border-color: var(--danger-border);
+  color: var(--danger-text);
 }
 
 .permanent-danger-button {
-  background: rgba(139, 61, 44, 0.08);
+  background: var(--danger-background);
 }
 
 .student-modal {
@@ -889,9 +1057,9 @@ p {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 12px;
-  border: 1px solid rgba(172, 126, 47, 0.22);
+  border: 1px solid var(--border-softer);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.42);
+  background: var(--surface-subtle);
   padding: 12px;
 }
 
@@ -909,15 +1077,15 @@ p {
 
 .student-group {
   min-width: 0;
-  border: 1px solid rgba(172, 126, 47, 0.24);
+  border: 1px solid var(--border-soft);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.34);
+  background: var(--surface-group);
   padding: 12px;
 }
 
 .student-group h3 {
   margin: 0 0 10px;
-  color: #5d4631;
+  color: var(--text-secondary);
   font-size: 15px;
 }
 
@@ -935,15 +1103,15 @@ p {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border: 1px solid rgba(177, 132, 52, 0.22);
+  border: 1px solid var(--border-item);
   border-radius: 8px;
-  background: rgba(255, 251, 240, 0.78);
+  background: var(--surface-item);
   padding: 4px 5px 4px 10px;
 }
 
 .student-group li span {
   min-width: 0;
-  color: #241914;
+  color: var(--text-primary);
   font-weight: 900;
   overflow-wrap: anywhere;
 }
@@ -952,7 +1120,7 @@ p {
   width: 108px;
   display: grid;
   gap: 3px;
-  color: #74501f;
+  color: var(--text-muted);
   font-size: 10px;
   font-weight: 900;
   text-transform: uppercase;
@@ -966,10 +1134,10 @@ p {
 
 .student-price-field input {
   width: 100%;
-  border: 1px solid rgba(172, 126, 47, 0.28);
+  border: 1px solid var(--border-input-subtle);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.74);
-  color: #241914;
+  background: var(--surface-student-input);
+  color: var(--text-primary);
   font: inherit;
   font-size: 13px;
   padding: 7px 8px;
@@ -977,13 +1145,13 @@ p {
 
 .student-group li .icon-button {
   flex: 0 0 auto;
-  color: #8b3d2c;
+  color: var(--danger-text);
 }
 
 .empty-students {
-  border: 1px dashed rgba(177, 132, 52, 0.36);
+  border: 1px dashed var(--border-empty);
   border-radius: 8px;
-  color: #8a6022;
+  color: var(--text-accent);
   padding: 12px;
   font-weight: 800;
 }
