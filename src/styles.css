@@ -317,6 +317,17 @@ p {
   place-items: center;
 }
 
+.theme-toggle svg {
+  pointer-events: none;
+}
+
+.login-theme-toggle {
+  position: fixed;
+  top: 18px;
+  left: 18px;
+  z-index: 2;
+}
+
 .today-button {
   padding: 0 16px;
   font-weight: 900;
@@ -1052,6 +1063,11 @@ p {
 }
 
 @media (max-width: 760px) {
+  .login-theme-toggle {
+    top: 10px;
+    left: 10px;
+  }
+
   .app-shell {
     width: min(100% - 20px, 1500px);
     padding-top: 18px;

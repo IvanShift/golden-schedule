@@ -88,7 +88,7 @@ describe('authenticated workspace scaling integration', () => {
     authMocks.getSession.mockResolvedValue({ data: { session: null } });
 
     await act(async () => {
-      root.render(<App />);
+      root.render(<App initialTheme="light" />);
     });
 
     expect(container.querySelector('.login-shell')).not.toBeNull();
@@ -104,7 +104,7 @@ describe('authenticated workspace scaling integration', () => {
     });
 
     await act(async () => {
-      root.render(<App />);
+      root.render(<App initialTheme="light" />);
     });
 
     expect(container.querySelector('.workspace-viewport')).not.toBeNull();

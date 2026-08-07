@@ -25,7 +25,7 @@ describe('student lesson price inputs', () => {
       root.render(<App />);
     });
 
-    const openStudentsButton = container.querySelector<HTMLButtonElement>('.topbar .icon-button');
+    const openStudentsButton = container.querySelector<HTMLButtonElement>('.topbar .icon-button[title="Адепты"]');
     expect(openStudentsButton).not.toBeNull();
 
     await act(async () => {

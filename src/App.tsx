@@ -2,7 +2,7 @@ import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, KeyRound, LogOut, Plus, RefreshCw, Save, Sparkles, Trash2, UserPlus, Users, X } from 'lucide-react';
 import type { DraftLesson, DraftStudent, Lesson, Student, Subject } from './types';
-import zhongliTeacher from './assets/ultimate.png';
+import { CHARACTER_ARTWORK } from './characterArtwork';
 import {
   addDays,
   getTodayIso,
@@ -19,9 +19,11 @@ import { supabase } from './supabaseClient';
 import { canEdit, loadCurrentAccessLevel, type AccessLevel } from './accessControl';
 import { findLessonConflicts, formatPriceKopecks, getLessonEndTime, getLessonTotalPriceKopecks, isLessonWithinSchedule } from './lessonRules';
 import { WorkspaceFrame } from './WorkspaceFrame';
+import { ThemeToggle } from './ThemeToggle';
 import {
   applyTheme,
   DEFAULT_THEME,
+  getNextTheme,
   persistTheme,
   type Theme,
 } from './theme';
@@ -196,6 +198,8 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   const [statusMessage, setStatusMessage] = useState('');
   const [lessonEditorError, setLessonEditorError] = useState('');
   const isEditor = canEdit(accessLevel);
+  const activeCharacter = CHARACTER_ARTWORK[theme];
+  const toggleTheme = () => setTheme((currentTheme) => getNextTheme(currentTheme));
 
   useEffect(() => {
     applyTheme(theme);
@@ -743,6 +747,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   if (!isAuthenticated) {
     return (
       <main className="app-shell login-shell">
+        <ThemeToggle theme={theme} onToggle={toggleTheme} className="login-theme-toggle" />
         <section className="login-card" aria-label="Вход в расписание">
           <div className="login-copy">
             <p className="eyebrow">
@@ -777,14 +782,18 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
         </section>
 
         <aside className="character-panel login-character" aria-label="Декоративный портрет Чжун Ли">
-          <img src={zhongliTeacher} alt="Чжун Ли" />
+          <img src={activeCharacter.src} alt={activeCharacter.alt} />
         </aside>
       </main>
     );
   }
 
   return (
-    <WorkspaceFrame characterSrc={zhongliTeacher} characterAlt="Чжун Ли">
+    <WorkspaceFrame
+      characterSrc={activeCharacter.src}
+      characterAlt={activeCharacter.alt}
+      characterVisibleLeftRatio={activeCharacter.visibleLeftRatio}
+    >
       <main className="app-shell">
       <div className="layout-shell">
         <div className="schedule-panel">
@@ -797,6 +806,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
               <p className="hero-line">Контракты соблюдаются, уроки выполняются</p>
             </div>
             <div className="week-controls" aria-label="Навигация по неделям">
+              <ThemeToggle theme={theme} onToggle={toggleTheme} />
               <button
                 type="button"
                 className="price-toggle-button"
