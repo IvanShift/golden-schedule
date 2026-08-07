@@ -20,7 +20,7 @@ const metadataPath = resolve(metadataArgument);
 await mkdir(dirname(outputPath), { recursive: true });
 await mkdir(dirname(metadataPath), { recursive: true });
 
-const normalizedPng = await sharp(inputPath)
+let normalizedPng = await sharp(inputPath)
   .ensureAlpha()
   .resize({
     width,
@@ -29,6 +29,36 @@ const normalizedPng = await sharp(inputPath)
     position: 'centre',
     background: { r: 0, g: 0, b: 0, alpha: 0 },
   })
+  .png()
+  .toBuffer();
+
+const normalizedRaw = await sharp(normalizedPng)
+  .raw()
+  .toBuffer({ resolveWithObject: true });
+
+for (let index = 0; index < normalizedRaw.data.length; index += normalizedRaw.info.channels) {
+  const red = normalizedRaw.data[index];
+  const green = normalizedRaw.data[index + 1];
+  const blue = normalizedRaw.data[index + 2];
+  const alpha = normalizedRaw.data[index + 3];
+
+  if (
+    alpha >= alphaThreshold
+    && alpha < 224
+    && green > red + 8
+    && green > blue + 8
+  ) {
+    normalizedRaw.data[index + 1] = Math.max(red, blue);
+  }
+}
+
+normalizedPng = await sharp(normalizedRaw.data, {
+  raw: {
+    width: normalizedRaw.info.width,
+    height: normalizedRaw.info.height,
+    channels: normalizedRaw.info.channels,
+  },
+})
   .png()
   .toBuffer();
 
