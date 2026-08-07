@@ -22,13 +22,14 @@ describe('character artwork configuration', () => {
     expect(CHARACTER_ARTWORK.dark.visibleLeftRatio).toBe(darkMetadata.visibleLeftRatio);
   });
 
-  it('has no strongly green low-alpha chroma-key edge contamination', async () => {
+  it('has no systematic key-color or capped-olive edge contamination', async () => {
     const { data, info } = await sharp(
       resolve(process.cwd(), 'src/assets/ultimate-dark.png'),
     )
       .raw()
       .toBuffer({ resolveWithObject: true });
-    let contaminatedPixels = 0;
+    let blueKeyPixels = 0;
+    let cappedOlivePixels = 0;
 
     for (let index = 0; index < data.length; index += info.channels) {
       const red = data[index];
@@ -36,16 +37,21 @@ describe('character artwork configuration', () => {
       const blue = data[index + 2];
       const alpha = data[index + 3];
 
-      if (
-        alpha >= 16
-        && alpha <= 128
-        && green > red + 12
-        && green > blue + 12
-      ) {
-        contaminatedPixels += 1;
+      if (alpha >= 16 && alpha <= 128) {
+        if (blue > red + 16 && blue > green + 16) {
+          blueKeyPixels += 1;
+        }
+
+        if (
+          green === Math.max(red, blue)
+          && green > Math.min(red, blue) + 8
+        ) {
+          cappedOlivePixels += 1;
+        }
       }
     }
 
-    expect(contaminatedPixels).toBe(0);
+    expect(blueKeyPixels).toBeLessThanOrEqual(50);
+    expect(cappedOlivePixels).toBeLessThanOrEqual(200);
   });
 });

@@ -20,7 +20,7 @@ const metadataPath = resolve(metadataArgument);
 await mkdir(dirname(outputPath), { recursive: true });
 await mkdir(dirname(metadataPath), { recursive: true });
 
-let normalizedPng = await sharp(inputPath)
+const normalizedPng = await sharp(inputPath)
   .ensureAlpha()
   .resize({
     width,
@@ -32,39 +32,77 @@ let normalizedPng = await sharp(inputPath)
   .png()
   .toBuffer();
 
-const normalizedRaw = await sharp(normalizedPng)
+const reconstructed = await sharp(normalizedPng)
   .raw()
   .toBuffer({ resolveWithObject: true });
+const pixelCount = reconstructed.info.width * reconstructed.info.height;
+const visited = new Uint8Array(pixelCount);
+const queue = new Int32Array(pixelCount);
+let queueHead = 0;
+let queueTail = 0;
 
-for (let index = 0; index < normalizedRaw.data.length; index += normalizedRaw.info.channels) {
-  const red = normalizedRaw.data[index];
-  const green = normalizedRaw.data[index + 1];
-  const blue = normalizedRaw.data[index + 2];
-  const alpha = normalizedRaw.data[index + 3];
-
-  if (
-    alpha >= alphaThreshold
-    && alpha < 224
-    && green > red + 8
-    && green > blue + 8
-  ) {
-    normalizedRaw.data[index + 1] = Math.max(red, blue);
+for (let pixel = 0; pixel < pixelCount; pixel += 1) {
+  const alpha = reconstructed.data[pixel * reconstructed.info.channels + 3];
+  if (alpha >= 192) {
+    visited[pixel] = 1;
+    queue[queueTail] = pixel;
+    queueTail += 1;
   }
 }
 
-normalizedPng = await sharp(normalizedRaw.data, {
+while (queueHead < queueTail) {
+  const pixel = queue[queueHead];
+  queueHead += 1;
+  const x = pixel % reconstructed.info.width;
+  const neighbours = [
+    x > 0 ? pixel - 1 : -1,
+    x + 1 < reconstructed.info.width ? pixel + 1 : -1,
+    pixel >= reconstructed.info.width ? pixel - reconstructed.info.width : -1,
+    pixel + reconstructed.info.width < pixelCount
+      ? pixel + reconstructed.info.width
+      : -1,
+  ];
+
+  for (const neighbour of neighbours) {
+    if (neighbour < 0 || visited[neighbour]) continue;
+
+    const neighbourOffset = neighbour * reconstructed.info.channels;
+    const sourceOffset = pixel * reconstructed.info.channels;
+    reconstructed.data[neighbourOffset] = reconstructed.data[sourceOffset];
+    reconstructed.data[neighbourOffset + 1] = reconstructed.data[sourceOffset + 1];
+    reconstructed.data[neighbourOffset + 2] = reconstructed.data[sourceOffset + 2];
+    visited[neighbour] = 1;
+    queue[queueTail] = neighbour;
+    queueTail += 1;
+  }
+}
+
+for (let pixel = 0; pixel < pixelCount; pixel += 1) {
+  const offset = pixel * reconstructed.info.channels;
+  const alpha = reconstructed.data[offset + 3];
+  if (alpha >= alphaThreshold && !visited[pixel]) {
+    throw new Error('Prepared character has visible edge pixels without interior color');
+  }
+  if (alpha === 0) {
+    reconstructed.data[offset] = 0;
+    reconstructed.data[offset + 1] = 0;
+    reconstructed.data[offset + 2] = 0;
+  }
+}
+
+const reconstructedPng = await sharp(reconstructed.data, {
   raw: {
-    width: normalizedRaw.info.width,
-    height: normalizedRaw.info.height,
-    channels: normalizedRaw.info.channels,
+    width: reconstructed.info.width,
+    height: reconstructed.info.height,
+    channels: reconstructed.info.channels,
   },
 })
   .png()
   .toBuffer();
 
-await sharp(normalizedPng).toFile(outputPath);
+await sharp(reconstructedPng).toFile(outputPath);
 
-const { data, info } = await sharp(normalizedPng)
+const { data, info } = await sharp(reconstructedPng)
   .raw()
   .toBuffer({ resolveWithObject: true });
 
