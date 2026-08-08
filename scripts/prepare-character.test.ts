@@ -46,6 +46,25 @@ async function meaningfulVisibleLeft(path: string) {
   return info.width;
 }
 
+async function countPixels(
+  path: string,
+  predicate: (red: number, green: number, blue: number, alpha: number) => boolean,
+) {
+  const { data, info } = await sharp(path)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  let count = 0;
+
+  for (let index = 0; index < data.length; index += info.channels) {
+    if (predicate(data[index], data[index + 1], data[index + 2], data[index + 3])) {
+      count += 1;
+    }
+  }
+
+  return count;
+}
+
 describe('prepare-character reference geometry', () => {
   afterEach(() => {
     for (const directory of temporaryDirectories.splice(0)) {
@@ -96,7 +115,7 @@ describe('prepare-character reference geometry', () => {
     expect(savedMetadata.visibleLeftX).toBe(324);
   });
 
-  it('aligns a sparse meaningful edge without escaping reference bounds', async () => {
+  it('aligns every sparse-edge color without overlap or reference-bound escape', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'prepare-character-'));
     temporaryDirectories.push(directory);
     const input = join(directory, 'input.png');
@@ -138,16 +157,24 @@ describe('prepare-character reference geometry', () => {
           })
             .composite([
               {
-                input: Buffer.from([80, 40, 20, 255]),
-                raw: { width: 1, height: 1, channels: 4 },
+                input: Buffer.from([
+                  12, 240, 24, 255,
+                  12, 240, 24, 255,
+                  12, 240, 24, 255,
+                ]),
+                raw: { width: 1, height: 3, channels: 4 },
                 left: 0,
                 top: 0,
               },
               {
-                input: Buffer.from([80, 40, 20, 255]),
-                raw: { width: 1, height: 1, channels: 4 },
+                input: Buffer.from([
+                  240, 12, 220, 255,
+                  240, 12, 220, 255,
+                  240, 12, 220, 255,
+                ]),
+                raw: { width: 1, height: 3, channels: 4 },
                 left: 1,
-                top: 1,
+                top: 0,
               },
             ])
             .png()
@@ -215,5 +242,93 @@ describe('prepare-character reference geometry', () => {
     expect(bounds.bottom).toBeLessThanOrEqual(146);
     expect(await meaningfulVisibleLeft(output)).toBe(324);
     expect(savedMetadata.visibleLeftX).toBe(324);
+    expect(
+      await countPixels(
+        output,
+        (red, green, blue, alpha) => alpha >= 16 && green > red + 80 && green > blue + 80,
+      ),
+    ).toBeGreaterThan(0);
+    expect(
+      await countPixels(
+        output,
+        (red, green, blue, alpha) => alpha >= 16 && red > green + 80 && blue > green + 80,
+      ),
+    ).toBeGreaterThan(0);
+    expect(
+      await countPixels(
+        output,
+        (red, green, blue, alpha) => (
+          alpha >= 16 && red > green + 20 && green > blue + 10
+        ),
+      ),
+    ).toBeGreaterThan(0);
+  });
+
+  it('preserves centered contain behavior without a reference', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'prepare-character-'));
+    temporaryDirectories.push(directory);
+    const input = join(directory, 'input.png');
+    const output = join(directory, 'output.png');
+    const metadata = join(directory, 'metadata.json');
+
+    await sharp({
+      create: {
+        width: 300,
+        height: 300,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .composite([
+        {
+          input: await sharp({
+            create: {
+              width: 100,
+              height: 200,
+              channels: 4,
+              background: { r: 80, g: 40, b: 20, alpha: 1 },
+            },
+          })
+            .png()
+            .toBuffer(),
+          left: 100,
+          top: 50,
+        },
+      ])
+      .png()
+      .toFile(input);
+
+    execFileSync(process.execPath, [
+      resolve('scripts/prepare-character.mjs'),
+      input,
+      output,
+      metadata,
+    ]);
+
+    const { data, info } = await sharp(output)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const bounds = await visibleBounds(output);
+    const savedMetadata = JSON.parse(readFileSync(metadata, 'utf8'));
+    const cornerAlpha = [
+      data[3],
+      data[(info.width - 1) * info.channels + 3],
+      data[((info.height - 1) * info.width) * info.channels + 3],
+      data[(info.height * info.width - 1) * info.channels + 3],
+    ];
+
+    expect(info.width).toBe(2988);
+    expect(info.height).toBe(4608);
+    expect(info.channels).toBe(4);
+    expect(Math.abs(bounds.left - (info.width - 1 - bounds.right))).toBeLessThanOrEqual(1);
+    expect(Math.abs(bounds.top - (info.height - 1 - bounds.bottom))).toBeLessThanOrEqual(1);
+    const visibleWidth = bounds.right - bounds.left + 1;
+    const visibleHeight = bounds.bottom - bounds.top + 1;
+    expect(visibleWidth).toBeGreaterThanOrEqual(990);
+    expect(visibleWidth).toBeLessThanOrEqual(1010);
+    expect(visibleHeight / visibleWidth).toBeCloseTo(2, 1);
+    expect(savedMetadata.visibleLeftX).toBe(await meaningfulVisibleLeft(output));
+    expect(cornerAlpha.every((alpha) => alpha < 16)).toBe(true);
   });
 });

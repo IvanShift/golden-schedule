@@ -82,75 +82,103 @@ async function readMeaningfulVisibleLeft(input) {
   throw new Error('Image has no meaningful visible alpha content');
 }
 
-async function alignNormalizedCharacter(
-  buffer,
-  horizontalOffset,
+function isContained(bounds, referenceBounds) {
+  return bounds.left >= referenceBounds.left
+    && bounds.top >= referenceBounds.top
+    && bounds.right <= referenceBounds.right
+    && bounds.bottom <= referenceBounds.bottom;
+}
+
+async function normalizeToReference(
+  croppedInput,
   referenceBounds,
-  normalizedVisibleLeft,
+  referenceVisibleLeft,
 ) {
-  const bounds = await readAlphaBounds(buffer);
-  if (
-    bounds.left < referenceBounds.left
-    || bounds.top < referenceBounds.top
-    || bounds.right > referenceBounds.right
-    || bounds.bottom > referenceBounds.bottom
-  ) {
-    throw new Error('Normalized character exceeds reference alpha bounds');
-  }
-  if (horizontalOffset === 0) return buffer;
+  const maximumInset = Math.min(
+    referenceBounds.width - 1,
+    referenceBounds.height - minimumVisiblePixelsPerColumn,
+  );
 
-  const alignedVisibleLeft = normalizedVisibleLeft + horizontalOffset;
-  const alignedRight = bounds.right + horizontalOffset;
-  if (
-    alignedVisibleLeft < referenceBounds.left
-    || alignedRight > referenceBounds.right
-  ) {
-    throw new Error('Meaningful visible-left alignment exceeds reference alpha bounds');
-  }
-
-  const composites = [];
-  const sparsePrefixWidth = normalizedVisibleLeft - referenceBounds.left;
-  if (sparsePrefixWidth > 0) {
-    composites.push({
-      input: await sharp(buffer)
-        .extract({
-          left: referenceBounds.left,
-          top: 0,
-          width: sparsePrefixWidth,
-          height,
-        })
-        .png()
-        .toBuffer(),
-      left: referenceBounds.left,
-      top: 0,
-    });
-  }
-
-  composites.push({
-    input: await sharp(buffer)
-      .extract({
-        left: normalizedVisibleLeft,
-        top: 0,
-        width: bounds.right - normalizedVisibleLeft + 1,
-        height,
+  for (let inset = 0; inset <= maximumInset; inset += 1) {
+    const containedWidth = referenceBounds.width - inset;
+    const containedHeight = referenceBounds.height - inset;
+    const contained = await sharp(croppedInput)
+      .resize({
+        width: containedWidth,
+        height: containedHeight,
+        fit: 'contain',
+        position: 'southeast',
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
       })
       .png()
-      .toBuffer(),
-    left: alignedVisibleLeft,
-    top: 0,
-  });
+      .toBuffer();
 
-  return sharp({
-    create: {
-      width,
-      height,
-      channels: 4,
-      background: { r: 0, g: 0, b: 0, alpha: 0 },
-    },
-  })
-    .composite(composites)
-    .png()
-    .toBuffer();
+    let containedBounds;
+    let containedVisibleLeft;
+    try {
+      containedBounds = await readAlphaBounds(contained);
+      containedVisibleLeft = await readMeaningfulVisibleLeft(contained);
+    } catch {
+      break;
+    }
+
+    const placement = {
+      left: referenceBounds.right - containedWidth + 1,
+      top: referenceBounds.bottom - containedHeight + 1,
+    };
+    const candidateBounds = {
+      left: placement.left + containedBounds.left,
+      top: placement.top + containedBounds.top,
+      right: placement.left + containedBounds.right,
+      bottom: placement.top + containedBounds.bottom,
+    };
+    const candidateVisibleLeft = placement.left + containedVisibleLeft;
+    const horizontalOffset = referenceVisibleLeft - candidateVisibleLeft;
+    const alignedBounds = {
+      left: candidateBounds.left + horizontalOffset,
+      top: candidateBounds.top,
+      right: candidateBounds.right + horizontalOffset,
+      bottom: candidateBounds.bottom,
+    };
+    const alignedPlacement = {
+      left: placement.left + horizontalOffset,
+      top: placement.top,
+    };
+    const completeCandidateFitsCanvas = alignedPlacement.left >= 0
+      && alignedPlacement.top >= 0
+      && alignedPlacement.left + containedWidth <= width
+      && alignedPlacement.top + containedHeight <= height;
+
+    if (
+      !isContained(alignedBounds, referenceBounds)
+      || !completeCandidateFitsCanvas
+    ) continue;
+
+    const aligned = await sharp({
+      create: {
+        width,
+        height,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .composite([{
+        input: contained,
+        left: alignedPlacement.left,
+        top: alignedPlacement.top,
+      }])
+      .png()
+      .toBuffer();
+
+    if (await readMeaningfulVisibleLeft(aligned) !== referenceVisibleLeft) {
+      continue;
+    }
+    return aligned;
+  }
+
+  throw new Error(
+    'Unable to align the complete character to the reference without clipping visible pixels',
+  );
 }
 
 async function normalizeCharacter() {
@@ -174,7 +202,7 @@ async function normalizeCharacter() {
     throw new Error('Reference alpha bounds exceed the normalized canvas');
   }
 
-  const contained = await sharp(inputPath)
+  const croppedInput = await sharp(inputPath)
     .ensureAlpha()
     .extract({
       left: inputBounds.left,
@@ -182,46 +210,17 @@ async function normalizeCharacter() {
       width: inputBounds.width,
       height: inputBounds.height,
     })
-    .resize({
-      width: referenceBounds.width,
-      height: referenceBounds.height,
-      fit: 'contain',
-      position: 'southeast',
-      background: { r: 0, g: 0, b: 0, alpha: 0 },
-    })
-    .png()
-    .toBuffer();
-
-  const normalized = await sharp({
-    create: {
-      width,
-      height,
-      channels: 4,
-      background: { r: 0, g: 0, b: 0, alpha: 0 },
-    },
-  })
-    .composite([{
-      input: contained,
-      left: referenceBounds.left,
-      top: referenceBounds.top,
-    }])
     .png()
     .toBuffer();
 
   const referenceVisibleLeft = await readMeaningfulVisibleLeft(
     resolve(referenceArgument),
   );
-  const normalizedVisibleLeft = await readMeaningfulVisibleLeft(normalized);
-  const aligned = await alignNormalizedCharacter(
-    normalized,
-    referenceVisibleLeft - normalizedVisibleLeft,
+  return normalizeToReference(
+    croppedInput,
     referenceBounds,
-    normalizedVisibleLeft,
+    referenceVisibleLeft,
   );
-  if (await readMeaningfulVisibleLeft(aligned) !== referenceVisibleLeft) {
-    throw new Error('Unable to align meaningful visible-left to reference');
-  }
-  return aligned;
 }
 
 const normalizedPng = await normalizeCharacter();
