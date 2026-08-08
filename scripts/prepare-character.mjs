@@ -82,33 +82,73 @@ async function readMeaningfulVisibleLeft(input) {
   throw new Error('Image has no meaningful visible alpha content');
 }
 
-async function shiftNormalizedCharacter(buffer, horizontalOffset) {
-  if (horizontalOffset === 0) return buffer;
-  if (Math.abs(horizontalOffset) >= width) {
-    throw new Error('Reference visible-left correction exceeds the normalized canvas');
-  }
-
+async function alignNormalizedCharacter(
+  buffer,
+  horizontalOffset,
+  referenceBounds,
+  normalizedVisibleLeft,
+) {
   const bounds = await readAlphaBounds(buffer);
   if (
-    bounds.left + horizontalOffset < 0
-    || bounds.right + horizontalOffset >= width
+    bounds.left < referenceBounds.left
+    || bounds.top < referenceBounds.top
+    || bounds.right > referenceBounds.right
+    || bounds.bottom > referenceBounds.bottom
   ) {
-    throw new Error('Reference visible-left correction would clip character content');
+    throw new Error('Normalized character exceeds reference alpha bounds');
+  }
+  if (horizontalOffset === 0) return buffer;
+
+  const alignedVisibleLeft = normalizedVisibleLeft + horizontalOffset;
+  const alignedRight = bounds.right + horizontalOffset;
+  if (
+    alignedVisibleLeft < referenceBounds.left
+    || alignedRight > referenceBounds.right
+  ) {
+    throw new Error('Meaningful visible-left alignment exceeds reference alpha bounds');
   }
 
-  const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
-  if (horizontalOffset < 0) {
-    const shift = -horizontalOffset;
-    return sharp(buffer)
-      .extract({ left: shift, top: 0, width: width - shift, height })
-      .extend({ right: shift, background: transparent })
+  const composites = [];
+  const sparsePrefixWidth = normalizedVisibleLeft - referenceBounds.left;
+  if (sparsePrefixWidth > 0) {
+    composites.push({
+      input: await sharp(buffer)
+        .extract({
+          left: referenceBounds.left,
+          top: 0,
+          width: sparsePrefixWidth,
+          height,
+        })
+        .png()
+        .toBuffer(),
+      left: referenceBounds.left,
+      top: 0,
+    });
+  }
+
+  composites.push({
+    input: await sharp(buffer)
+      .extract({
+        left: normalizedVisibleLeft,
+        top: 0,
+        width: bounds.right - normalizedVisibleLeft + 1,
+        height,
+      })
       .png()
-      .toBuffer();
-  }
+      .toBuffer(),
+    left: alignedVisibleLeft,
+    top: 0,
+  });
 
-  return sharp(buffer)
-    .extract({ left: 0, top: 0, width: width - horizontalOffset, height })
-    .extend({ left: horizontalOffset, background: transparent })
+  return sharp({
+    create: {
+      width,
+      height,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite(composites)
     .png()
     .toBuffer();
 }
@@ -172,10 +212,16 @@ async function normalizeCharacter() {
     resolve(referenceArgument),
   );
   const normalizedVisibleLeft = await readMeaningfulVisibleLeft(normalized);
-  return shiftNormalizedCharacter(
+  const aligned = await alignNormalizedCharacter(
     normalized,
     referenceVisibleLeft - normalizedVisibleLeft,
+    referenceBounds,
+    normalizedVisibleLeft,
   );
+  if (await readMeaningfulVisibleLeft(aligned) !== referenceVisibleLeft) {
+    throw new Error('Unable to align meaningful visible-left to reference');
+  }
+  return aligned;
 }
 
 const normalizedPng = await normalizeCharacter();

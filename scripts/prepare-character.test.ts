@@ -96,7 +96,7 @@ describe('prepare-character reference geometry', () => {
     expect(savedMetadata.visibleLeftX).toBe(324);
   });
 
-  it('aligns the meaningful visible-left scan when the input has a sparse edge', async () => {
+  it('aligns a sparse meaningful edge without escaping reference bounds', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'prepare-character-'));
     temporaryDirectories.push(directory);
     const input = join(directory, 'input.png');
@@ -207,7 +207,12 @@ describe('prepare-character reference geometry', () => {
       reference,
     ]);
 
+    const bounds = await visibleBounds(output);
     const savedMetadata = JSON.parse(readFileSync(metadata, 'utf8'));
+    expect(bounds.left).toBeGreaterThanOrEqual(324);
+    expect(bounds.top).toBeGreaterThanOrEqual(57);
+    expect(bounds.right).toBeLessThanOrEqual(383);
+    expect(bounds.bottom).toBeLessThanOrEqual(146);
     expect(await meaningfulVisibleLeft(output)).toBe(324);
     expect(savedMetadata.visibleLeftX).toBe(324);
   });
