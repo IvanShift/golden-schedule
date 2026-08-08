@@ -64,6 +64,55 @@ async function readAlphaBounds(path) {
   };
 }
 
+async function readMeaningfulVisibleLeft(input) {
+  const { data, info } = await sharp(input)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  for (let x = 0; x < info.width; x += 1) {
+    let visiblePixels = 0;
+    for (let y = 0; y < info.height; y += 1) {
+      const alpha = data[(y * info.width + x) * info.channels + 3];
+      if (alpha >= alphaThreshold) visiblePixels += 1;
+    }
+    if (visiblePixels >= minimumVisiblePixelsPerColumn) return x;
+  }
+
+  throw new Error('Image has no meaningful visible alpha content');
+}
+
+async function shiftNormalizedCharacter(buffer, horizontalOffset) {
+  if (horizontalOffset === 0) return buffer;
+  if (Math.abs(horizontalOffset) >= width) {
+    throw new Error('Reference visible-left correction exceeds the normalized canvas');
+  }
+
+  const bounds = await readAlphaBounds(buffer);
+  if (
+    bounds.left + horizontalOffset < 0
+    || bounds.right + horizontalOffset >= width
+  ) {
+    throw new Error('Reference visible-left correction would clip character content');
+  }
+
+  const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
+  if (horizontalOffset < 0) {
+    const shift = -horizontalOffset;
+    return sharp(buffer)
+      .extract({ left: shift, top: 0, width: width - shift, height })
+      .extend({ right: shift, background: transparent })
+      .png()
+      .toBuffer();
+  }
+
+  return sharp(buffer)
+    .extract({ left: 0, top: 0, width: width - horizontalOffset, height })
+    .extend({ left: horizontalOffset, background: transparent })
+    .png()
+    .toBuffer();
+}
+
 async function normalizeCharacter() {
   if (!referenceArgument) {
     return sharp(inputPath)
@@ -103,7 +152,7 @@ async function normalizeCharacter() {
     .png()
     .toBuffer();
 
-  return sharp({
+  const normalized = await sharp({
     create: {
       width,
       height,
@@ -118,6 +167,15 @@ async function normalizeCharacter() {
     }])
     .png()
     .toBuffer();
+
+  const referenceVisibleLeft = await readMeaningfulVisibleLeft(
+    resolve(referenceArgument),
+  );
+  const normalizedVisibleLeft = await readMeaningfulVisibleLeft(normalized);
+  return shiftNormalizedCharacter(
+    normalized,
+    referenceVisibleLeft - normalizedVisibleLeft,
+  );
 }
 
 const normalizedPng = await normalizeCharacter();

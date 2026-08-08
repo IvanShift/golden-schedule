@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import darkMetadata from './assets/ultimate-dark.meta.json';
 import { CHARACTER_ARTWORK } from './characterArtwork';
+import { CHARACTER_VISIBLE_LEFT_RATIO } from './workspaceScale';
 
 describe('character artwork configuration', () => {
   it('keeps separate light and dark assets', () => {
@@ -19,7 +20,36 @@ describe('character artwork configuration', () => {
       darkMetadata.visibleLeftX / darkMetadata.width,
       12,
     );
-    expect(CHARACTER_ARTWORK.dark.visibleLeftRatio).toBe(darkMetadata.visibleLeftRatio);
+    expect(CHARACTER_ARTWORK.dark.visibleLeftRatio).toBe(
+      CHARACTER_VISIBLE_LEFT_RATIO,
+    );
+    expect(
+      Math.abs(darkMetadata.visibleLeftRatio - CHARACTER_VISIBLE_LEFT_RATIO),
+    ).toBeLessThanOrEqual(1 / darkMetadata.width + Number.EPSILON);
+  });
+
+  it('uses the light canvas and contains no opaque background corners', async () => {
+    const { data, info } = await sharp(
+      resolve(process.cwd(), 'src/assets/ultimate-dark.png'),
+    )
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    expect(info.width).toBe(2988);
+    expect(info.height).toBe(4608);
+    expect(info.channels).toBe(4);
+
+    const cornerOffsets = [
+      0,
+      info.width - 1,
+      (info.height - 1) * info.width,
+      info.height * info.width - 1,
+    ].map((pixel) => pixel * info.channels + 3);
+
+    for (const offset of cornerOffsets) {
+      expect(data[offset]).toBeLessThan(16);
+    }
   });
 
   it('has no systematic key-color or capped-olive edge contamination', async () => {
