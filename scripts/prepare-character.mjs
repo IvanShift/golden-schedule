@@ -2,11 +2,20 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import sharp from 'sharp';
 
-const [inputArgument, outputArgument, metadataArgument] = process.argv.slice(2);
+const argumentsList = process.argv.slice(2);
+const [inputArgument, outputArgument, metadataArgument] = argumentsList;
+const referenceFlagIndex = argumentsList.indexOf('--reference');
+const referenceArgument = referenceFlagIndex >= 0
+  ? argumentsList[referenceFlagIndex + 1]
+  : undefined;
+
 if (!inputArgument || !outputArgument || !metadataArgument) {
   throw new Error(
-    'Usage: npm run prepare:character -- <input.png> <output.png> <metadata.json>',
+    'Usage: npm run prepare:character -- <input.png> <output.png> <metadata.json> [--reference <reference.png>]',
   );
+}
+if (referenceFlagIndex >= 0 && !referenceArgument) {
+  throw new Error('--reference requires a PNG path');
 }
 
 const width = 2988;
@@ -20,17 +29,98 @@ const metadataPath = resolve(metadataArgument);
 await mkdir(dirname(outputPath), { recursive: true });
 await mkdir(dirname(metadataPath), { recursive: true });
 
-const normalizedPng = await sharp(inputPath)
-  .ensureAlpha()
-  .resize({
-    width,
-    height,
-    fit: 'contain',
-    position: 'centre',
-    background: { r: 0, g: 0, b: 0, alpha: 0 },
+async function readAlphaBounds(path) {
+  const { data, info } = await sharp(path)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  let left = info.width;
+  let top = info.height;
+  let right = -1;
+  let bottom = -1;
+
+  for (let y = 0; y < info.height; y += 1) {
+    for (let x = 0; x < info.width; x += 1) {
+      const alpha = data[(y * info.width + x) * info.channels + 3];
+      if (alpha < alphaThreshold) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+  }
+
+  if (right < left || bottom < top) {
+    throw new Error(`Image has no visible alpha content: ${path}`);
+  }
+
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    width: right - left + 1,
+    height: bottom - top + 1,
+  };
+}
+
+async function normalizeCharacter() {
+  if (!referenceArgument) {
+    return sharp(inputPath)
+      .ensureAlpha()
+      .resize({
+        width,
+        height,
+        fit: 'contain',
+        position: 'centre',
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      })
+      .png()
+      .toBuffer();
+  }
+
+  const inputBounds = await readAlphaBounds(inputPath);
+  const referenceBounds = await readAlphaBounds(resolve(referenceArgument));
+  if (referenceBounds.right >= width || referenceBounds.bottom >= height) {
+    throw new Error('Reference alpha bounds exceed the normalized canvas');
+  }
+
+  const contained = await sharp(inputPath)
+    .ensureAlpha()
+    .extract({
+      left: inputBounds.left,
+      top: inputBounds.top,
+      width: inputBounds.width,
+      height: inputBounds.height,
+    })
+    .resize({
+      width: referenceBounds.width,
+      height: referenceBounds.height,
+      fit: 'contain',
+      position: 'southeast',
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    })
+    .png()
+    .toBuffer();
+
+  return sharp({
+    create: {
+      width,
+      height,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
   })
-  .png()
-  .toBuffer();
+    .composite([{
+      input: contained,
+      left: referenceBounds.left,
+      top: referenceBounds.top,
+    }])
+    .png()
+    .toBuffer();
+}
+
+const normalizedPng = await normalizeCharacter();
 
 const reconstructed = await sharp(normalizedPng)
   .raw()
