@@ -793,6 +793,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
       characterSrc={activeCharacter.src}
       characterAlt={activeCharacter.alt}
       characterVisibleLeftRatio={activeCharacter.visibleLeftRatio}
+      characterScheduleOverlap={activeCharacter.scheduleOverlap}
     >
       <main className="app-shell">
       <div className="layout-shell">

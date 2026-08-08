@@ -49,6 +49,10 @@ vi.mock('./accessControl', async (importOriginal) => {
 });
 
 import { App } from './App';
+import {
+  CHARACTER_VISIBLE_LEFT_RATIO,
+  SCHEDULE_CHARACTER_GAP,
+} from './workspaceScale';
 
 class TestResizeObserver implements ResizeObserver {
   observe() {}
@@ -114,6 +118,9 @@ describe('application theme integration', () => {
   });
 
   it('switches authenticated presentation without reloading data or geometry', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1920 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1080 });
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1 });
     authMocks.getSession.mockResolvedValue({
       data: { session: { user: { id: 'user-1' } } },
     });
@@ -124,10 +131,25 @@ describe('application theme integration', () => {
 
     const workspace = container.querySelector<HTMLElement>('.workspace-viewport');
     const scheduleScale = workspace?.style.getPropertyValue('--workspace-scale');
+    const scheduleWidth = Number(
+      workspace?.style.getPropertyValue('--workspace-viewport-width').replace('px', ''),
+    );
+    const characterWidth = Number(
+      workspace?.style.getPropertyValue('--workspace-character-width').replace('px', ''),
+    );
+    const darkCharacterRight = Number(
+      workspace?.style.getPropertyValue('--workspace-character-right').replace('px', ''),
+    );
+    const darkFirstVisiblePixel =
+      1920
+      - characterWidth
+      - darkCharacterRight
+      + characterWidth * CHARACTER_VISIBLE_LEFT_RATIO;
     const toggle = container.querySelector<HTMLButtonElement>(
       '[aria-label="Включить светлую тему"]',
     );
 
+    expect(darkFirstVisiblePixel).toBeCloseTo(scheduleWidth - 60, 6);
     expect(container.querySelector<HTMLImageElement>('.workspace-character img')?.src)
       .toContain('ultimate-dark.png');
     expect(toggle).not.toBeNull();
@@ -135,9 +157,23 @@ describe('application theme integration', () => {
 
     await act(async () => toggle?.click());
 
+    const lightCharacterRight = Number(
+      workspace?.style.getPropertyValue('--workspace-character-right').replace('px', ''),
+    );
+    const lightFirstVisiblePixel =
+      1920
+      - characterWidth
+      - lightCharacterRight
+      + characterWidth * CHARACTER_VISIBLE_LEFT_RATIO;
+
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(container.querySelector('.workspace-viewport')).toBe(workspace);
     expect(workspace?.style.getPropertyValue('--workspace-scale')).toBe(scheduleScale);
+    expect(lightCharacterRight).not.toBe(darkCharacterRight);
+    expect(lightFirstVisiblePixel).toBeCloseTo(
+      scheduleWidth + SCHEDULE_CHARACTER_GAP,
+      6,
+    );
     expect(storageMocks.loadLessons).toHaveBeenCalledTimes(1);
     expect(storageMocks.loadStudents).toHaveBeenCalledTimes(1);
     expect(container.querySelector<HTMLImageElement>('.workspace-character img')?.src)

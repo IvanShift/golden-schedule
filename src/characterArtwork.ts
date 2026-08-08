@@ -7,6 +7,7 @@ export type CharacterArtwork = {
   src: string;
   alt: string;
   visibleLeftRatio: number;
+  scheduleOverlap: number;
 };
 
 export const CHARACTER_ARTWORK: Record<Theme, CharacterArtwork> = {
@@ -14,10 +15,12 @@ export const CHARACTER_ARTWORK: Record<Theme, CharacterArtwork> = {
     src: lightZhongli,
     alt: 'Чжун Ли',
     visibleLeftRatio: CHARACTER_VISIBLE_LEFT_RATIO,
+    scheduleOverlap: 0,
   },
   dark: {
     src: darkZhongli,
     alt: 'Чжун Ли',
     visibleLeftRatio: CHARACTER_VISIBLE_LEFT_RATIO,
+    scheduleOverlap: 60,
   },
 };

@@ -10,6 +10,8 @@ describe('character artwork configuration', () => {
     expect(CHARACTER_ARTWORK.light.src).toContain('ultimate.png');
     expect(CHARACTER_ARTWORK.dark.src).toContain('ultimate-dark.png');
     expect(CHARACTER_ARTWORK.light.src).not.toBe(CHARACTER_ARTWORK.dark.src);
+    expect(CHARACTER_ARTWORK.light.scheduleOverlap).toBe(0);
+    expect(CHARACTER_ARTWORK.dark.scheduleOverlap).toBe(60);
   });
 
   it('uses normalized dark asset metadata for collision positioning', () => {

@@ -25,6 +25,7 @@ export type WorkspaceFrameProps = PropsWithChildren<{
   characterSrc: string;
   characterAlt: string;
   characterVisibleLeftRatio?: number;
+  characterScheduleOverlap?: number;
 }>;
 
 type WorkspaceStyle = CSSProperties & Record<
@@ -61,6 +62,7 @@ export function WorkspaceFrame({
   characterSrc,
   characterAlt,
   characterVisibleLeftRatio = CHARACTER_VISIBLE_LEFT_RATIO,
+  characterScheduleOverlap = 0,
 }: WorkspaceFrameProps): JSX.Element {
   const initialPixelRatio = useRef(getDevicePixelRatio()).current;
   const [viewport, setViewport] = useState<ViewportState>(() => ({
@@ -104,6 +106,7 @@ export function WorkspaceFrame({
         viewport.devicePixelRatio,
         initialPixelRatio,
         characterVisibleLeftRatio,
+        characterScheduleOverlap,
       )
     : MOBILE_WORKSPACE_LAYOUT;
   const scaledContentHeight = logicalContentHeight * layout.scheduleScale;
