@@ -84,6 +84,80 @@ describe('independent desktop workspace layout', () => {
 });
 
 describe('zoom-aware desktop workspace layout', () => {
+  it('places the first visible character pixel 60 CSS pixels inside the schedule', () => {
+    const viewportWidth = 1920;
+    const overlap = 60;
+    const defaultLayout = calculateZoomAwareWorkspaceLayout(viewportWidth, 1080, 1, 1);
+    const layout = calculateZoomAwareWorkspaceLayout(
+      viewportWidth,
+      1080,
+      1,
+      1,
+      CHARACTER_VISIBLE_LEFT_RATIO,
+      overlap,
+    );
+    const firstVisibleCharacterPixel =
+      viewportWidth
+      - layout.characterWidth
+      - layout.characterRightInset
+      + layout.characterWidth * CHARACTER_VISIBLE_LEFT_RATIO;
+
+    expect(layout.scheduleWidth).toBe(defaultLayout.scheduleWidth);
+    expect(layout.scheduleScale).toBe(defaultLayout.scheduleScale);
+    expect(layout.characterWidth).toBe(defaultLayout.characterWidth);
+    expect(layout.characterHeight).toBe(defaultLayout.characterHeight);
+    expect(firstVisibleCharacterPixel).toBeCloseTo(
+      layout.scheduleViewportWidth - overlap,
+      6,
+    );
+  });
+
+  it('keeps the dark overlap at 60 CSS pixels through browser zoom', () => {
+    const viewportWidth = 1536;
+    const overlap = 60;
+    const layout = calculateZoomAwareWorkspaceLayout(
+      viewportWidth,
+      864,
+      1.25,
+      1,
+      CHARACTER_VISIBLE_LEFT_RATIO,
+      overlap,
+    );
+    const firstVisibleCharacterPixel =
+      viewportWidth
+      - layout.characterWidth
+      - layout.characterRightInset
+      + layout.characterWidth * CHARACTER_VISIBLE_LEFT_RATIO;
+
+    expect(firstVisibleCharacterPixel).toBeCloseTo(
+      layout.scheduleViewportWidth - overlap,
+      6,
+    );
+    expect(layout.characterWidth).toBeCloseTo(460.8, 6);
+    expect(layout.characterHeight).toBeCloseTo(710.631325, 6);
+  });
+
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'falls back to the default gap for invalid overlap %s',
+    (invalidOverlap) => {
+      const viewportWidth = 1920;
+      const defaultLayout = calculateZoomAwareWorkspaceLayout(viewportWidth, 1080, 1, 1);
+      const layout = calculateZoomAwareWorkspaceLayout(
+        viewportWidth,
+        1080,
+        1,
+        1,
+        CHARACTER_VISIBLE_LEFT_RATIO,
+        invalidOverlap,
+      );
+
+      expect(layout.characterRightInset).toBeCloseTo(
+        defaultLayout.characterRightInset,
+        12,
+      );
+    },
+  );
+
   it.each([
     -0.01,
     1.01,

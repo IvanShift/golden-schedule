@@ -86,6 +86,7 @@ export function calculateZoomAwareWorkspaceLayout(
   currentPixelRatio: number,
   initialPixelRatio: number,
   characterVisibleLeftRatio = CHARACTER_VISIBLE_LEFT_RATIO,
+  characterScheduleOverlap = 0,
 ): ZoomAwareWorkspaceLayout {
   const candidateZoom =
     isPositiveFinite(currentPixelRatio) && isPositiveFinite(initialPixelRatio)
@@ -103,6 +104,14 @@ export function calculateZoomAwareWorkspaceLayout(
     && characterVisibleLeftRatio <= 1
       ? characterVisibleLeftRatio
       : CHARACTER_VISIBLE_LEFT_RATIO;
+  const safeCharacterScheduleOverlap =
+    Number.isFinite(characterScheduleOverlap) && characterScheduleOverlap > 0
+      ? characterScheduleOverlap
+      : 0;
+  const normalizedCharacterScheduleOffset =
+    safeCharacterScheduleOverlap > 0
+      ? -safeCharacterScheduleOverlap * relativeZoom
+      : SCHEDULE_CHARACTER_GAP;
   const normalizedCharacterVisibleLeftInset =
     normalizedLayout.characterWidth * safeCharacterVisibleLeftRatio;
   const normalizedCharacterRightInset =
@@ -110,7 +119,7 @@ export function calculateZoomAwareWorkspaceLayout(
     - normalizedLayout.characterWidth
     + normalizedCharacterVisibleLeftInset
     - normalizedLayout.scheduleWidth
-    - SCHEDULE_CHARACTER_GAP;
+    - normalizedCharacterScheduleOffset;
 
   return {
     ...normalizedLayout,
