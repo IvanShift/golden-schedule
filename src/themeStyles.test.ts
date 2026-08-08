@@ -3,8 +3,23 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const styles = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
+const lightBlock = styles.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
+const darkBlock = styles.match(/:root\[data-theme=['"]dark['"]\]\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
 
 describe('theme stylesheet contract', () => {
+  it('uses the approved softer role-based dark palette without changing light anchors', () => {
+    expect(lightBlock).toContain('--text-primary: #241914;');
+    expect(lightBlock).toContain('--calendar-art-filter: none;');
+
+    expect(darkBlock).toContain('#2b1c14');
+    expect(darkBlock).toContain('#5c4940');
+    expect(darkBlock).toContain('167, 138, 120');
+    expect(darkBlock).toContain('#e9c3a3');
+    expect(darkBlock).toContain('#c79b55');
+    expect(darkBlock).not.toContain('#120c09');
+    expect(darkBlock).not.toContain('18, 12, 9');
+  });
+
   it('defines semantic light defaults and dark overrides', () => {
     for (const token of [
       '--page-background',
