@@ -5,13 +5,50 @@ import darkMetadata from './assets/ultimate-dark.meta.json';
 import { CHARACTER_ARTWORK } from './characterArtwork';
 import { CHARACTER_VISIBLE_LEFT_RATIO } from './workspaceScale';
 
+type AlphaBounds = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
+async function readAlphaBounds(fileName: string): Promise<AlphaBounds> {
+  const { data, info } = await sharp(resolve(process.cwd(), fileName))
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const bounds: AlphaBounds = {
+    left: info.width,
+    top: info.height,
+    right: -1,
+    bottom: -1,
+  };
+
+  for (let y = 0; y < info.height; y += 1) {
+    for (let x = 0; x < info.width; x += 1) {
+      const alpha = data[(y * info.width + x) * info.channels + 3];
+      if (alpha < 16) continue;
+      bounds.left = Math.min(bounds.left, x);
+      bounds.top = Math.min(bounds.top, y);
+      bounds.right = Math.max(bounds.right, x);
+      bounds.bottom = Math.max(bounds.bottom, y);
+    }
+  }
+
+  if (bounds.right < bounds.left || bounds.bottom < bounds.top) {
+    throw new Error(`No visible alpha content in ${fileName}`);
+  }
+
+  return bounds;
+}
+
 describe('character artwork configuration', () => {
   it('keeps separate light and dark assets', () => {
     expect(CHARACTER_ARTWORK.light.src).toContain('ultimate.png');
     expect(CHARACTER_ARTWORK.dark.src).toContain('ultimate-dark.png');
     expect(CHARACTER_ARTWORK.light.src).not.toBe(CHARACTER_ARTWORK.dark.src);
     expect(CHARACTER_ARTWORK.light.scheduleOverlap).toBe(0);
-    expect(CHARACTER_ARTWORK.dark.scheduleOverlap).toBe(60);
+    expect(CHARACTER_ARTWORK.dark.scheduleOverlap).toBe(0);
   });
 
   it('uses normalized dark asset metadata for collision positioning', () => {
@@ -52,6 +89,20 @@ describe('character artwork configuration', () => {
     for (const offset of cornerOffsets) {
       expect(data[offset]).toBeLessThan(16);
     }
+  });
+
+  it('fits the replacement inside the light alpha bounds from top to bottom', async () => {
+    const [lightBounds, darkBounds] = await Promise.all([
+      readAlphaBounds('src/assets/ultimate.png'),
+      readAlphaBounds('src/assets/ultimate-dark.png'),
+    ]);
+
+    expect(darkBounds.left).toBeGreaterThanOrEqual(lightBounds.left);
+    expect(darkBounds.right).toBeLessThanOrEqual(lightBounds.right);
+    expect(darkBounds.top).toBeGreaterThanOrEqual(lightBounds.top);
+    expect(darkBounds.bottom).toBeLessThanOrEqual(lightBounds.bottom);
+    expect(Math.abs(darkBounds.top - lightBounds.top)).toBeLessThanOrEqual(2);
+    expect(darkBounds.bottom).toBe(lightBounds.bottom);
   });
 
   it('has no systematic key-color or capped-olive edge contamination', async () => {

@@ -14,6 +14,7 @@
 - Preserve the provided artwork's aspect ratio; do not stretch or crop visible pixels.
 - Normalize the dark output to a `2988 × 4608` RGBA canvas using `src/assets/ultimate.png` as the geometry reference.
 - Keep the prepared figure inside the light asset's visible alpha bounds, align its bottom edge, and align its meaningful visible-left position within one pixel.
+- Human decision (2026-08-10): allow the prepared figure's top alpha edge to differ from the light reference by up to two pixels; preserve the one-pixel meaningful visible-left tolerance and exact bottom alignment.
 - Set `CHARACTER_ARTWORK.dark.scheduleOverlap` to exactly `0`.
 - Preserve the light asset, character-frame dimensions, schedule dimensions, Ctrl-zoom behavior, and mobile rules.
 - Do not change the dark palette or retouch the user-provided image.
@@ -103,7 +104,7 @@ it('fits the replacement inside the light alpha bounds from top to bottom', asyn
   expect(darkBounds.right).toBeLessThanOrEqual(lightBounds.right);
   expect(darkBounds.top).toBeGreaterThanOrEqual(lightBounds.top);
   expect(darkBounds.bottom).toBeLessThanOrEqual(lightBounds.bottom);
-  expect(Math.abs(darkBounds.top - lightBounds.top)).toBeLessThanOrEqual(1);
+  expect(Math.abs(darkBounds.top - lightBounds.top)).toBeLessThanOrEqual(2);
   expect(darkBounds.bottom).toBe(lightBounds.bottom);
 });
 ```

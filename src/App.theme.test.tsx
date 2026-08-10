@@ -149,7 +149,10 @@ describe('application theme integration', () => {
       '[aria-label="Включить светлую тему"]',
     );
 
-    expect(darkFirstVisiblePixel).toBeCloseTo(scheduleWidth - 60, 6);
+    expect(darkFirstVisiblePixel).toBeCloseTo(
+      scheduleWidth + SCHEDULE_CHARACTER_GAP,
+      6,
+    );
     expect(container.querySelector<HTMLImageElement>('.workspace-character img')?.src)
       .toContain('ultimate-dark.png');
     expect(toggle).not.toBeNull();
@@ -169,7 +172,7 @@ describe('application theme integration', () => {
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(container.querySelector('.workspace-viewport')).toBe(workspace);
     expect(workspace?.style.getPropertyValue('--workspace-scale')).toBe(scheduleScale);
-    expect(lightCharacterRight).not.toBe(darkCharacterRight);
+    expect(lightCharacterRight).toBe(darkCharacterRight);
     expect(lightFirstVisiblePixel).toBeCloseTo(
       scheduleWidth + SCHEDULE_CHARACTER_GAP,
       6,

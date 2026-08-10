@@ -21,6 +21,6 @@ export const CHARACTER_ARTWORK: Record<Theme, CharacterArtwork> = {
     src: darkZhongli,
     alt: 'Чжун Ли',
     visibleLeftRatio: CHARACTER_VISIBLE_LEFT_RATIO,
-    scheduleOverlap: 60,
+    scheduleOverlap: 0,
   },
 };
