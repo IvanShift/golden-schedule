@@ -42,6 +42,24 @@ async function readAlphaBounds(fileName: string): Promise<AlphaBounds> {
   return bounds;
 }
 
+async function readMeaningfulVisibleLeft(fileName: string): Promise<number> {
+  const { data, info } = await sharp(resolve(process.cwd(), fileName))
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  for (let x = 0; x < info.width; x += 1) {
+    let visiblePixels = 0;
+    for (let y = 0; y < info.height; y += 1) {
+      const alpha = data[(y * info.width + x) * info.channels + 3];
+      if (alpha >= 16) visiblePixels += 1;
+    }
+    if (visiblePixels >= 4) return x;
+  }
+
+  throw new Error(`No meaningful visible alpha content in ${fileName}`);
+}
+
 describe('character artwork configuration', () => {
   it('keeps separate light and dark assets', () => {
     expect(CHARACTER_ARTWORK.light.src).toContain('ultimate.png');
@@ -103,6 +121,15 @@ describe('character artwork configuration', () => {
     expect(darkBounds.bottom).toBeLessThanOrEqual(lightBounds.bottom);
     expect(Math.abs(darkBounds.top - lightBounds.top)).toBeLessThanOrEqual(2);
     expect(darkBounds.bottom).toBe(lightBounds.bottom);
+  });
+
+  it('aligns the replacement meaningful visible-left with the light asset', async () => {
+    const [lightVisibleLeft, darkVisibleLeft] = await Promise.all([
+      readMeaningfulVisibleLeft('src/assets/ultimate.png'),
+      readMeaningfulVisibleLeft('src/assets/ultimate-dark.png'),
+    ]);
+
+    expect(Math.abs(darkVisibleLeft - lightVisibleLeft)).toBeLessThanOrEqual(1);
   });
 
   it('has no systematic key-color or capped-olive edge contamination', async () => {
