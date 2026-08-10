@@ -792,6 +792,10 @@ p {
   font-weight: 900;
 }
 
+.lesson-card .lesson-time {
+  white-space: nowrap;
+}
+
 .lesson-card strong {
   grid-column: 1 / -1;
   color: var(--lesson-card-text);

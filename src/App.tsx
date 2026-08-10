@@ -949,7 +949,10 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
                                 onDragEnd={() => setDraggedLessonId(null)}
                               >
                                 <span>
-                                  {SUBJECT_LABELS[lesson.subject]} · {lesson.time}–{getLessonEndTime(lesson)}
+                                  {SUBJECT_LABELS[lesson.subject]} ·{' '}
+                                  <span className="lesson-time">
+                                    {lesson.time}–{getLessonEndTime(lesson)}
+                                  </span>
                                 </span>
                                 <strong>{lesson.student}</strong>
                                 {showPrices && <small className="lesson-price">{formatPriceKopecks(getLessonTotalPriceKopecks(lesson))}</small>}

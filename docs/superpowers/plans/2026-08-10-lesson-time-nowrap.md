@@ -29,7 +29,7 @@
 - Consumes: Existing `lesson.time: string` and `getLessonEndTime(lesson): string` rendering path.
 - Produces: A `.lesson-time` element containing the complete rendered interval and a theme-independent `white-space: nowrap` rule.
 
-- [ ] **Step 1: Write the failing regression test**
+- [x] **Step 1: Write the failing regression test**
 
 Add this test to the existing `lesson duration and price display` suite in `src/App.lessonDisplay.test.tsx`:
 
@@ -48,7 +48,7 @@ it('keeps the complete lesson time range on one line', async () => {
 });
 ```
 
-- [ ] **Step 2: Run the focused test and verify RED**
+- [x] **Step 2: Run the focused test and verify RED**
 
 Run:
 
@@ -58,7 +58,7 @@ npm test -- src/App.lessonDisplay.test.tsx
 
 Expected: FAIL because `.lesson-time` does not exist yet, so `timeRange?.textContent` is `undefined`.
 
-- [ ] **Step 3: Add the minimal markup hook**
+- [x] **Step 3: Add the minimal markup hook**
 
 Replace the current lesson label in `src/App.tsx` with:
 
@@ -71,7 +71,7 @@ Replace the current lesson label in `src/App.tsx` with:
 </span>
 ```
 
-- [ ] **Step 4: Add the minimal non-breaking style**
+- [x] **Step 4: Add the minimal non-breaking style**
 
 Add this rule near the existing `.lesson-card span` styles in `src/styles.css`:
 
@@ -81,7 +81,7 @@ Add this rule near the existing `.lesson-card span` styles in `src/styles.css`:
 }
 ```
 
-- [ ] **Step 5: Run the focused test and verify GREEN**
+- [x] **Step 5: Run the focused test and verify GREEN**
 
 Run:
 
@@ -91,7 +91,7 @@ npm test -- src/App.lessonDisplay.test.tsx
 
 Expected: PASS with all tests in `App.lessonDisplay.test.tsx` passing.
 
-- [ ] **Step 6: Run full verification**
+- [x] **Step 6: Run full verification**
 
 Run:
 
@@ -103,7 +103,7 @@ git diff --check
 
 Expected: all Vitest tests pass, the production build exits with code `0`, and `git diff --check` reports no whitespace errors.
 
-- [ ] **Step 7: Commit the implementation**
+- [x] **Step 7: Commit the implementation**
 
 ```powershell
 git add -- src/App.lessonDisplay.test.tsx src/App.tsx src/styles.css docs/superpowers/plans/2026-08-10-lesson-time-nowrap.md

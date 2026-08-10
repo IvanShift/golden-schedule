@@ -105,6 +105,19 @@ describe('lesson duration and price display', () => {
     expect(container.querySelector('.week-summary')?.textContent).toContain('812,50 моры');
   });
 
+  it('keeps the complete lesson time range on one line', async () => {
+    await act(async () => {
+      root.render(<App />);
+    });
+
+    const timeRange = container.querySelector<HTMLElement>(
+      '[data-lesson-id="long"] .lesson-time',
+    );
+
+    expect(timeRange?.textContent).toBe('12:30–14:00');
+    expect(document.defaultView.getComputedStyle(timeRange as HTMLElement).whiteSpace).toBe('nowrap');
+  });
+
   it('keeps adjacent offset lesson cards in the shared calendar stacking order', async () => {
     storageMocks.loadLessons.mockResolvedValue([
       lesson({ id: 'first-adjacent', time: '12:30', durationMinutes: 60 }),
