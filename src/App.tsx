@@ -184,6 +184,7 @@ export type AppProps = {
 export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [sessionUserId, setSessionUserId] = useState<string | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
   const [email, setEmail] = useState('');
@@ -194,9 +195,12 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [priceSyncRevision, setPriceSyncRevision] = useState(0);
+  const activeSessionUserId = useRef<string | null>(null);
   const refreshGeneration = useRef(0);
   const dataMutationGeneration = useRef(0);
   const lessonOperationQueue = useRef(Promise.resolve());
+  const lessonLoadGeneration = useRef(0);
+  const previousIsEditor = useRef(false);
   const [draft, setDraft] = useState<DraftLesson | null>(null);
   const [lessonRepeatMode, setLessonRepeatMode] = useState<LessonRepeatMode>('single');
   const [studentDraft, setStudentDraft] = useState<DraftStudent>(() => createEmptyStudent());
@@ -236,6 +240,8 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   }
 
   async function refreshLessonsForGeneration(generation: number) {
+    const loadGeneration = lessonLoadGeneration.current + 1;
+    lessonLoadGeneration.current = loadGeneration;
     setIsLoading(true);
     setStatusMessage('');
 
@@ -251,7 +257,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
       }
       return false;
     } finally {
-      if (generation === refreshGeneration.current) {
+      if (loadGeneration === lessonLoadGeneration.current) {
         setIsLoading(false);
       }
     }
@@ -264,7 +270,9 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   function clearPrivateState() {
     beginRefresh();
     dataMutationGeneration.current += 1;
+    lessonLoadGeneration.current += 1;
     setPriceSyncRevision(0);
+    setIsLoading(false);
     setLessons([]);
     setStudents([]);
     setDraft(null);
@@ -296,7 +304,21 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   useEffect(() => {
     let isMounted = true;
 
+    function setSession(session: { user: { id: string } } | null) {
+      const nextUserId = session?.user.id ?? null;
+      if (activeSessionUserId.current !== nextUserId) {
+        clearPrivateState();
+      }
+
+      activeSessionUserId.current = nextUserId;
+      setSessionUserId(nextUserId);
+      setIsAuthenticated(Boolean(session));
+      setIsAuthLoading(false);
+    }
+
     if (!supabase) {
+      activeSessionUserId.current = 'local';
+      setSessionUserId('local');
       setAccessLevel('editor');
       setIsAuthenticated(true);
       setIsAuthLoading(false);
@@ -308,17 +330,11 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
         return;
       }
 
-      setIsAuthenticated(Boolean(data.session));
-      setIsAuthLoading(false);
+      setSession(data.session);
     });
 
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsAuthenticated(Boolean(session));
-      setIsAuthLoading(false);
-
-      if (!session) {
-        clearPrivateState();
-      }
+      setSession(session);
     });
 
     return () => {
@@ -330,7 +346,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   useEffect(() => {
     let isMounted = true;
 
-    if (!isAuthenticated) {
+    if (!sessionUserId) {
       setAccessLevel('readonly');
       return;
     }
@@ -350,10 +366,19 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     return () => {
       isMounted = false;
     };
-  }, [isAuthenticated]);
+  }, [sessionUserId]);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (previousIsEditor.current && !isEditor) {
+      beginDataMutation();
+      setPriceSyncRevision(0);
+    }
+
+    previousIsEditor.current = isEditor;
+  }, [isEditor]);
+
+  useEffect(() => {
+    if (!sessionUserId) {
       return;
     }
 
@@ -367,7 +392,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
 
     window.addEventListener('focus', refreshOnFocus);
     return () => window.removeEventListener('focus', refreshOnFocus);
-  }, [isAuthenticated]);
+  }, [sessionUserId]);
 
   useEffect(() => {
     if (!isEditor || priceSyncRevision === 0) {
@@ -530,6 +555,16 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
 
   async function refreshEverything() {
     const generation = beginRefresh();
+    const mutationGeneration = dataMutationGeneration.current;
+    await lessonOperationQueue.current;
+
+    if (
+      generation !== refreshGeneration.current
+      || mutationGeneration !== dataMutationGeneration.current
+    ) {
+      return;
+    }
+
     const [lessonsLoaded, studentsLoaded] = await Promise.all([
       refreshLessonsForGeneration(generation),
       refreshStudentsForGeneration(generation),
