@@ -239,6 +239,17 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     return operationAttempt;
   }
 
+  async function drainLessonOperations() {
+    while (true) {
+      const queuedOperations = lessonOperationQueue.current;
+      await queuedOperations;
+
+      if (queuedOperations === lessonOperationQueue.current) {
+        return;
+      }
+    }
+  }
+
   async function refreshLessonsForGeneration(generation: number) {
     const loadGeneration = lessonLoadGeneration.current + 1;
     lessonLoadGeneration.current = loadGeneration;
@@ -554,16 +565,15 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   }
 
   async function refreshEverything() {
-    const generation = beginRefresh();
-    const mutationGeneration = dataMutationGeneration.current;
-    await lessonOperationQueue.current;
+    const refreshSessionUserId = activeSessionUserId.current;
+    await drainLessonOperations();
 
-    if (
-      generation !== refreshGeneration.current
-      || mutationGeneration !== dataMutationGeneration.current
-    ) {
+    if (refreshSessionUserId !== activeSessionUserId.current) {
       return;
     }
+
+    const generation = beginRefresh();
+    const mutationGeneration = dataMutationGeneration.current;
 
     const [lessonsLoaded, studentsLoaded] = await Promise.all([
       refreshLessonsForGeneration(generation),
@@ -641,8 +651,10 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     closeEditor();
 
     try {
-      await enqueueLessonOperation(() => saveLessons(normalizedLessons));
-      await refreshLessons();
+      await enqueueLessonOperation(async () => {
+        await saveLessons(normalizedLessons);
+        await refreshLessons();
+      });
     } catch (error) {
       setLessons(previousLessons);
       setStatusMessage(getLessonPersistenceError(error, 'Не удалось сохранить урок. Попробуй еще раз.'));
@@ -703,8 +715,10 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     closeEditor();
 
     try {
-      await enqueueLessonOperation(() => removeLessons(lessonIdsToDelete));
-      await refreshLessons();
+      await enqueueLessonOperation(async () => {
+        await removeLessons(lessonIdsToDelete);
+        await refreshLessons();
+      });
       setStatusMessage('Урок удален навсегда.');
     } catch {
       setLessons(previousLessons);
@@ -851,8 +865,10 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     setStatusMessage('');
 
     try {
-      await enqueueLessonOperation(() => saveLessons([candidate]));
-      await refreshLessons();
+      await enqueueLessonOperation(async () => {
+        await saveLessons([candidate]);
+        await refreshLessons();
+      });
     } catch (error) {
       setLessons(previousLessons);
       setStatusMessage(getLessonPersistenceError(error, 'Не удалось перенести урок. Попробуй еще раз.'));

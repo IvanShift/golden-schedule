@@ -337,8 +337,14 @@ describe('future lesson price synchronization', () => {
     const userEdit = deferred<Lesson[]>();
     storageMocks.loadLessons
       .mockResolvedValueOnce([lesson({ id: 'stale', basePriceKopecks: 35_000 })])
-      .mockResolvedValueOnce([lesson({ id: 'stale', time: '15:00', basePriceKopecks: 35_000 })]);
-    storageMocks.saveLessons.mockImplementationOnce(() => userEdit.promise);
+      .mockResolvedValueOnce([lesson({ id: 'stale', time: '15:00', basePriceKopecks: 35_000 })])
+      .mockResolvedValueOnce([lesson({ id: 'stale', time: '15:00', basePriceKopecks: 32_500 })]);
+    storageMocks.loadStudents
+      .mockResolvedValueOnce([maryam])
+      .mockResolvedValueOnce([maryam]);
+    storageMocks.saveLessons
+      .mockImplementationOnce(() => userEdit.promise)
+      .mockImplementationOnce(async (saved: Lesson[]) => saved);
 
     await renderApp();
     await vi.waitFor(() => expect(container.querySelector('.lesson-card')).not.toBeNull());
@@ -355,8 +361,14 @@ describe('future lesson price synchronization', () => {
     await act(async () => {
       userEdit.resolve([lesson({ id: 'stale', time: '15:00', basePriceKopecks: 35_000 })]);
     });
-    await vi.waitFor(() => expect(storageMocks.loadLessons).toHaveBeenCalledTimes(2));
-    expect(storageMocks.saveLessons).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(storageMocks.loadLessons).toHaveBeenCalledTimes(3);
+      expect(storageMocks.loadStudents).toHaveBeenCalledTimes(2);
+      expect(storageMocks.saveLessons).toHaveBeenCalledTimes(2);
+    });
+    expect(storageMocks.saveLessons).toHaveBeenLastCalledWith([
+      expect.objectContaining({ id: 'stale', time: '15:00', basePriceKopecks: 35_000 }),
+    ]);
   });
 
   it('waits for a user deletion before starting a later full refresh', async () => {
