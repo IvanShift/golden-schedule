@@ -18,7 +18,11 @@ import {
 import { supabase } from './supabaseClient';
 import { canEdit, loadCurrentAccessLevel, type AccessLevel } from './accessControl';
 import { findLessonConflicts, formatPriceKopecks, getLessonEndTime, getLessonTotalPriceKopecks, isLessonWithinSchedule } from './lessonRules';
-import { collectFutureLessonPriceUpdates } from './lessonPriceSync';
+import {
+  collectFutureLessonPriceUpdates,
+  getStudentBasePriceKopecks,
+  synchronizeUpcomingLessonPrice,
+} from './lessonPriceSync';
 import { WorkspaceFrame } from './WorkspaceFrame';
 import { ThemeToggle } from './ThemeToggle';
 import {
@@ -199,6 +203,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   const refreshGeneration = useRef(0);
   const dataMutationGeneration = useRef(0);
   const lessonOperationQueue = useRef(Promise.resolve());
+  const studentOperationQueue = useRef(Promise.resolve());
   const lessonLoadGeneration = useRef(0);
   const previousIsEditor = useRef(false);
   const [draft, setDraft] = useState<DraftLesson | null>(null);
@@ -239,12 +244,32 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     return operationAttempt;
   }
 
+  function enqueueStudentOperation<Result>(operation: () => Promise<Result>) {
+    const operationAttempt = studentOperationQueue.current.then(operation);
+    studentOperationQueue.current = operationAttempt.then(
+      () => undefined,
+      () => undefined,
+    );
+    return operationAttempt;
+  }
+
   async function drainLessonOperations() {
     while (true) {
       const queuedOperations = lessonOperationQueue.current;
       await queuedOperations;
 
       if (queuedOperations === lessonOperationQueue.current) {
+        return;
+      }
+    }
+  }
+
+  async function drainStudentOperations() {
+    while (true) {
+      const queuedOperations = studentOperationQueue.current;
+      await queuedOperations;
+
+      if (queuedOperations === studentOperationQueue.current) {
         return;
       }
     }
@@ -479,13 +504,6 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     return draft.student && !subjectStudents.includes(draft.student) ? [draft.student, ...subjectStudents] : subjectStudents;
   }, [draft, studentsBySubject]);
 
-  function getStudentBasePriceKopecks(subject: Subject, studentName: string) {
-    const selectedStudent = students.find(
-      (student) => student.subject === subject && formatStudentName(student) === studentName,
-    );
-    return selectedStudent ? normalizePrice(selectedStudent.pricePerLesson) * 100 : 0;
-  }
-
   function openEditor(date: string, time: string) {
     if (!isEditor) {
       return;
@@ -524,7 +542,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     setDraft({
       ...draft,
       student,
-      basePriceKopecks: getStudentBasePriceKopecks(draft.subject, student),
+      basePriceKopecks: getStudentBasePriceKopecks(students, draft.subject, student) ?? 0,
     });
   }
 
@@ -566,7 +584,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
 
   async function refreshEverything() {
     const refreshSessionUserId = activeSessionUserId.current;
-    await drainLessonOperations();
+    await Promise.all([drainLessonOperations(), drainStudentOperations()]);
 
     if (refreshSessionUserId !== activeSessionUserId.current) {
       return;
@@ -595,7 +613,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
       return;
     }
 
-    const normalizedLessons: Lesson[] =
+    const rawLessons: Lesson[] =
       !draft.id && lessonRepeatMode === 'weekly'
         ? Array.from({ length: WEEKLY_SERIES_LENGTH }, (_, index) => ({
             id: crypto.randomUUID(),
@@ -619,6 +637,11 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
               note: draft.note.trim(),
             },
           ];
+
+    const priceReferenceTime = new Date();
+    const normalizedLessons = rawLessons.map((lesson) =>
+      synchronizeUpcomingLessonPrice(lesson, students, priceReferenceTime),
+    );
 
     if (normalizedLessons.some((lesson) => !isLessonWithinSchedule(lesson))) {
       setLessonEditorError('Урок должен закончиться не позднее 21:00.');
@@ -766,8 +789,10 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     setStatusMessage('');
 
     try {
-      await saveStudentToStorage(normalizedStudent);
-      await refreshStudents();
+      await enqueueStudentOperation(async () => {
+        await saveStudentToStorage(normalizedStudent);
+        await refreshStudents();
+      });
     } catch {
       setStudents(previousStudents);
       setStatusMessage('Не удалось сохранить адепта. Попробуй еще раз.');
@@ -789,14 +814,28 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
 
     const updatedStudent = { ...studentToUpdate, pricePerLesson: normalizePrice(price) };
     const previousStudents = students;
+    const updatedStudents = sortStudents(
+      students.map((student) => (student.id === studentId ? updatedStudent : student)),
+    );
 
     beginDataMutation();
-    setStudents((currentStudents) => sortStudents(currentStudents.map((student) => (student.id === studentId ? updatedStudent : student))));
+    setStudents(updatedStudents);
     setStatusMessage('');
 
     try {
-      await saveStudentToStorage(updatedStudent);
-      await refreshStudents();
+      await enqueueStudentOperation(async () => {
+        await saveStudentToStorage(updatedStudent);
+        const priceUpdates = collectFutureLessonPriceUpdates(lessons, updatedStudents);
+        if (priceUpdates.length) {
+          setLessons((currentLessons) => mergeLessonUpdates(currentLessons, priceUpdates));
+          try {
+            await enqueueLessonOperation(() => saveLessons(priceUpdates));
+          } catch {
+            setStatusMessage('Цена ученика сохранена, но не удалось обновить будущие уроки. Обнови данные, чтобы повторить попытку.');
+          }
+        }
+        await refreshStudents();
+      });
     } catch {
       setStudents(previousStudents);
       setStatusMessage('Не удалось сохранить цену адепта. Попробуй еще раз.');
@@ -821,7 +860,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     }
 
     try {
-      await removeStudent(studentId);
+      await enqueueStudentOperation(() => removeStudent(studentId));
     } catch {
       setStudents(previousStudents);
       setStatusMessage('Не удалось удалить адепта. Попробуй еще раз.');

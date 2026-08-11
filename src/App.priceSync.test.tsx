@@ -134,6 +134,45 @@ describe('future lesson price synchronization', () => {
     await act(async () => deleteButton?.click());
   }
 
+  async function changeStudentPrice(price: string) {
+    const openStudentsButton = container.querySelector<HTMLButtonElement>('[title="Адепты"]');
+    expect(openStudentsButton).not.toBeNull();
+    await act(async () => openStudentsButton?.click());
+
+    const priceInput = document.body.querySelector<HTMLInputElement>('.student-price-field input');
+    expect(priceInput).not.toBeNull();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(priceInput, price);
+      priceInput!.dispatchEvent(new Event('input', { bubbles: true }));
+      priceInput!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    });
+  }
+
+  async function openFutureLessonAndChooseStudent(studentName: string) {
+    const futureSlot = Array.from(container.querySelectorAll<HTMLButtonElement>('.slot')).find((candidate) =>
+      candidate.getAttribute('aria-label')?.includes('11 августа')
+      && candidate.getAttribute('aria-label')?.endsWith(', 13:00'),
+    );
+    expect(futureSlot).toBeDefined();
+    await act(async () => futureSlot?.click());
+    const lessonForm = document.body.querySelector<HTMLFormElement>('.lesson-modal');
+    expect(lessonForm).not.toBeNull();
+
+    const studentSelect = lessonForm!.querySelector<HTMLOptionElement>(`option[value="${studentName}"]`)?.closest('select');
+    expect(studentSelect).not.toBeNull();
+    await act(async () => {
+      studentSelect!.value = studentName;
+      studentSelect!.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    return lessonForm!;
+  }
+
+  async function closeStudentManager() {
+    const closeButton = document.body.querySelector<HTMLButtonElement>('.student-modal [title="Закрыть"]');
+    expect(closeButton).not.toBeNull();
+    await act(async () => closeButton?.click());
+  }
+
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     globalThis.ResizeObserver = TestResizeObserver;
@@ -192,6 +231,131 @@ describe('future lesson price synchronization', () => {
     });
     await act(async () => {});
     expect(storageMocks.saveLessons).not.toHaveBeenCalled();
+  });
+
+  it('updates matching future lessons after the student price is saved', async () => {
+    storageMocks.loadStudents.mockResolvedValue([{ ...maryam, pricePerLesson: 325 }]);
+    storageMocks.loadLessons.mockResolvedValue([
+      lesson({ id: 'past', time: '11:00', basePriceKopecks: 32_500 }),
+      lesson({ id: 'future', time: '13:00', basePriceKopecks: 32_500 }),
+    ]);
+    storageMocks.saveStudent.mockImplementation(async (saved: Student) => {
+      storageMocks.loadStudents.mockResolvedValue([saved]);
+      return saved;
+    });
+
+    await renderApp();
+    await changeStudentPrice('350');
+
+    await vi.waitFor(() => expect(storageMocks.saveStudent).toHaveBeenCalled());
+    expect(storageMocks.saveLessons).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 'future', basePriceKopecks: 35_000 }),
+    ]);
+    expect(storageMocks.saveLessons.mock.calls.flat(2)).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: 'past', basePriceKopecks: 35_000 })]),
+    );
+  });
+
+  it('keeps the saved tariff visible and reports a future-lesson batch failure', async () => {
+    storageMocks.loadStudents.mockResolvedValue([{ ...maryam, pricePerLesson: 325 }]);
+    storageMocks.loadLessons.mockResolvedValue([
+      lesson({ id: 'future', time: '13:00', basePriceKopecks: 32_500 }),
+    ]);
+    storageMocks.saveStudent.mockImplementation(async (saved: Student) => {
+      storageMocks.loadStudents.mockResolvedValue([saved]);
+      return saved;
+    });
+    storageMocks.saveLessons.mockRejectedValueOnce(new Error('offline'));
+
+    await renderApp();
+    await changeStudentPrice('350');
+
+    await vi.waitFor(() => {
+      expect(container.querySelector('.status-message')?.textContent)
+        .toBe('Цена ученика сохранена, но не удалось обновить будущие уроки. Обнови данные, чтобы повторить попытку.');
+    });
+    expect(storageMocks.saveStudent).toHaveBeenCalledWith(
+      expect.objectContaining({ pricePerLesson: 350 }),
+    );
+    expect(document.body.querySelector<HTMLInputElement>('.student-price-field input')?.value).toBe('350');
+  });
+
+  it('does not write lessons while a student price input is only being edited', async () => {
+    storageMocks.loadStudents.mockResolvedValue([{ ...maryam, pricePerLesson: 325 }]);
+    storageMocks.loadLessons.mockResolvedValue([
+      lesson({ basePriceKopecks: 32_500 }),
+    ]);
+
+    await renderApp();
+    const openStudentsButton = container.querySelector<HTMLButtonElement>('[title="Адепты"]');
+    await act(async () => openStudentsButton?.click());
+    const priceInput = document.body.querySelector<HTMLInputElement>('.student-price-field input');
+    expect(priceInput).not.toBeNull();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(priceInput, '350');
+      priceInput!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    expect(storageMocks.saveStudent).not.toHaveBeenCalled();
+    expect(storageMocks.saveLessons).not.toHaveBeenCalled();
+  });
+
+  it('rechecks the selected student price immediately before saving a future lesson', async () => {
+    storageMocks.loadLessons.mockResolvedValue([]);
+    storageMocks.loadStudents.mockResolvedValue([{ ...maryam, pricePerLesson: 325 }]);
+    storageMocks.saveStudent.mockImplementation(async (saved: Student) => {
+      storageMocks.loadStudents.mockResolvedValue([saved]);
+      return saved;
+    });
+
+    await renderApp();
+    await openFutureLessonAndChooseStudent('Maryam K.');
+    await changeStudentPrice('350');
+    await vi.waitFor(() => expect(storageMocks.saveStudent).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(storageMocks.loadStudents).toHaveBeenCalledTimes(2));
+    await closeStudentManager();
+    const lessonForm = document.body.querySelector<HTMLFormElement>('.lesson-modal');
+    expect(lessonForm).not.toBeNull();
+    await act(async () => {
+      lessonForm!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+
+    await vi.waitFor(() => {
+      expect(storageMocks.saveLessons).toHaveBeenCalledWith([
+        expect.objectContaining({ student: 'Maryam K.', basePriceKopecks: 35_000 }),
+      ]);
+    });
+  });
+
+  it('waits for a pending student tariff save before a manual refresh reads both datasets', async () => {
+    const studentSave = deferred<Student>();
+    storageMocks.loadLessons.mockResolvedValue([
+      lesson({ basePriceKopecks: 32_500 }),
+    ]);
+    storageMocks.loadStudents.mockResolvedValue([{ ...maryam, pricePerLesson: 325 }]);
+    storageMocks.saveStudent.mockImplementation((saved: Student) => studentSave.promise.then(() => {
+      storageMocks.loadStudents.mockResolvedValue([saved]);
+      return saved;
+    }));
+
+    await renderApp();
+    await changeStudentPrice('400');
+    await vi.waitFor(() => expect(storageMocks.saveStudent).toHaveBeenCalledTimes(1));
+
+    const refreshButton = container.querySelector<HTMLButtonElement>(
+      '.calendar-toolbar .small-icon-button',
+    );
+    await act(async () => refreshButton?.click());
+    expect(storageMocks.loadLessons).toHaveBeenCalledTimes(1);
+    expect(storageMocks.loadStudents).toHaveBeenCalledTimes(1);
+
+    await act(async () => studentSave.resolve({ ...maryam, pricePerLesson: 400 }));
+    await vi.waitFor(() => {
+      expect(storageMocks.saveLessons).toHaveBeenCalledWith([
+        expect.objectContaining({ basePriceKopecks: 40_000 }),
+      ]);
+      expect(storageMocks.loadLessons).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('ignores an older refresh that finishes after a newer full refresh', async () => {
@@ -559,7 +723,7 @@ describe('future lesson price synchronization', () => {
 
     await vi.waitFor(() => {
       expect(container.querySelector('.status-message')?.textContent)
-        .toContain('Не удалось обновить цены будущих уроков');
+        .toBe('Не удалось обновить цены будущих уроков. Обнови данные, чтобы повторить попытку.');
     });
     expect(storageMocks.saveLessons).toHaveBeenCalledTimes(1);
 

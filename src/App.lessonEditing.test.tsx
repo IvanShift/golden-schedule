@@ -67,6 +67,8 @@ describe('lesson editing', () => {
 
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 7, 10, 10, 0, 30));
     localStorage.clear();
     storageMocks.loadLessons.mockReset().mockResolvedValue([]);
     storageMocks.loadStudents.mockReset().mockResolvedValue([anna]);
@@ -80,6 +82,7 @@ describe('lesson editing', () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
