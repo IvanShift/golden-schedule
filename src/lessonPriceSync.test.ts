@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import {
+  collectFutureLessonPriceUpdates,
+  getStudentBasePriceKopecks,
+  isLessonUpcoming,
+  synchronizeUpcomingLessonPrice,
+} from './lessonPriceSync';
+import type { Lesson, Student } from './types';
+
+const maryam: Student = {
+  id: 'student-maryam',
+  firstName: 'РњР°СЂСЊСЏРј',
+  lastName: '',
+  subject: 'english',
+  pricePerLesson: 350,
+};
+
+function lesson(overrides: Partial<Lesson> = {}): Lesson {
+  return {
+    id: 'lesson-1',
+    student: 'РњР°СЂСЊСЏРј',
+    subject: 'english',
+    date: '2026-08-11',
+    time: '12:00',
+    durationMinutes: 60,
+    basePriceKopecks: 32_500,
+    note: '',
+    ...overrides,
+  };
+}
+
+describe('future lesson price synchronization', () => {
+  const now = new Date(2026, 7, 11, 12, 0, 30);
+
+  it('treats the current minute and earlier starts as historical', () => {
+    expect(isLessonUpcoming(lesson({ time: '11:59' }), now)).toBe(false);
+    expect(isLessonUpcoming(lesson({ time: '12:00' }), now)).toBe(false);
+    expect(isLessonUpcoming(lesson({ time: '12:01' }), now)).toBe(true);
+  });
+
+  it('resolves a matched student price in kopecks', () => {
+    expect(getStudentBasePriceKopecks([maryam], 'english', 'РњР°СЂСЊСЏРј')).toBe(35_000);
+    expect(getStudentBasePriceKopecks([maryam], 'physics', 'РњР°СЂСЊСЏРј')).toBeUndefined();
+  });
+
+  it('updates stale and zero future prices but preserves history', () => {
+    const lessons = [
+      lesson({ id: 'past', time: '11:00', basePriceKopecks: 32_500 }),
+      lesson({ id: 'stale', time: '13:00', basePriceKopecks: 32_500 }),
+      lesson({ id: 'zero', time: '14:00', basePriceKopecks: 0 }),
+    ];
+
+    expect(collectFutureLessonPriceUpdates(lessons, [maryam], now)).toEqual([
+      expect.objectContaining({ id: 'stale', basePriceKopecks: 35_000 }),
+      expect.objectContaining({ id: 'zero', basePriceKopecks: 35_000 }),
+    ]);
+    expect(synchronizeUpcomingLessonPrice(lessons[0], [maryam], now)).toBe(lessons[0]);
+  });
+
+  it('preserves a future lesson when no student matches', () => {
+    const unmatched = lesson({ student: 'РќРµРёР·РІРµСЃС‚РЅС‹Р№ СѓС‡РµРЅРёРє', time: '13:00', basePriceKopecks: 12_300 });
+    expect(synchronizeUpcomingLessonPrice(unmatched, [maryam], now)).toBe(unmatched);
+    expect(collectFutureLessonPriceUpdates([unmatched], [maryam], now)).toEqual([]);
+  });
+});
