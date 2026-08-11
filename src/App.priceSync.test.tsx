@@ -16,6 +16,7 @@ const storageMocks = vi.hoisted(() => ({
   loadStudents: vi.fn(),
   saveLessons: vi.fn(),
   saveStudent: vi.fn(),
+  removeLesson: vi.fn(),
 }));
 
 const accessMocks = vi.hoisted(() => ({
@@ -43,6 +44,7 @@ vi.mock('./scheduleStorage', async (importOriginal) => {
     loadStudents: storageMocks.loadStudents,
     saveLessons: storageMocks.saveLessons,
     saveStudent: storageMocks.saveStudent,
+    removeLesson: storageMocks.removeLesson,
   };
 });
 
@@ -102,6 +104,36 @@ describe('future lesson price synchronization', () => {
     });
   }
 
+  function findSlot(time: string) {
+    const slot = Array.from(container.querySelectorAll<HTMLButtonElement>('.slot')).find((candidate) =>
+      candidate.getAttribute('aria-label')?.endsWith(`, ${time}`),
+    );
+    expect(slot).toBeDefined();
+    return slot!;
+  }
+
+  async function moveFirstLessonTo(time: string) {
+    const lessonCard = container.querySelector<HTMLElement>('.lesson-card');
+    expect(lessonCard).not.toBeNull();
+
+    await act(async () => {
+      lessonCard?.dispatchEvent(new Event('dragstart', { bubbles: true }));
+    });
+    await act(async () => {
+      findSlot(time).dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+    });
+  }
+
+  async function deleteFirstLesson() {
+    const lessonCard = container.querySelector<HTMLElement>('.lesson-card');
+    expect(lessonCard).not.toBeNull();
+    await act(async () => lessonCard?.click());
+
+    const deleteButton = document.body.querySelector<HTMLButtonElement>('.danger-actions .danger-button');
+    expect(deleteButton).not.toBeNull();
+    await act(async () => deleteButton?.click());
+  }
+
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     globalThis.ResizeObserver = TestResizeObserver;
@@ -123,6 +155,7 @@ describe('future lesson price synchronization', () => {
     ]);
     storageMocks.saveLessons.mockReset().mockImplementation(async (saved: Lesson[]) => saved);
     storageMocks.saveStudent.mockReset();
+    storageMocks.removeLesson.mockReset().mockResolvedValue(undefined);
     container = document.createElement('div');
     document.body.append(container);
     root = createRoot(container);
@@ -238,6 +271,139 @@ describe('future lesson price synchronization', () => {
       [expect.objectContaining({ id: 'stale', basePriceKopecks: 35_000 })],
       [expect.objectContaining({ id: 'stale', basePriceKopecks: 40_000 })],
     ]));
+  });
+
+  it('runs a user deletion after an already-started background price batch', async () => {
+    const backgroundSave = deferred<Lesson[]>();
+    const operations: string[] = [];
+    storageMocks.saveLessons.mockImplementationOnce(() => backgroundSave.promise.then((saved) => {
+      operations.push('background-save');
+      return saved;
+    }));
+    storageMocks.removeLesson.mockImplementationOnce(async () => {
+      operations.push('user-delete');
+    });
+
+    await renderApp();
+    await vi.waitFor(() => expect(storageMocks.saveLessons).toHaveBeenCalledTimes(1));
+
+    await deleteFirstLesson();
+    expect(operations).toEqual([]);
+
+    await act(async () => {
+      backgroundSave.resolve([
+        lesson({ id: 'stale', basePriceKopecks: 35_000 }),
+      ]);
+    });
+
+    await vi.waitFor(() => expect(operations).toEqual([
+      'background-save',
+      'user-delete',
+    ]));
+  });
+
+  it('runs a user lesson edit after an already-started background price batch', async () => {
+    const backgroundSave = deferred<Lesson[]>();
+    const operations: string[] = [];
+    storageMocks.saveLessons
+      .mockImplementationOnce(() => backgroundSave.promise.then((saved) => {
+        operations.push('background-save');
+        return saved;
+      }))
+      .mockImplementationOnce(async (saved: Lesson[]) => {
+        operations.push('user-edit');
+        return saved;
+      });
+
+    await renderApp();
+    await vi.waitFor(() => expect(storageMocks.saveLessons).toHaveBeenCalledTimes(1));
+
+    await moveFirstLessonTo('15:00');
+    expect(operations).toEqual([]);
+
+    await act(async () => {
+      backgroundSave.resolve([
+        lesson({ id: 'stale', basePriceKopecks: 35_000 }),
+      ]);
+    });
+
+    await vi.waitFor(() => expect(operations).toEqual([
+      'background-save',
+      'user-edit',
+    ]));
+  });
+
+  it('ignores a full refresh that finishes after a newer standalone lesson refresh', async () => {
+    const olderFullLessons = deferred<Lesson[]>();
+    const olderFullStudents = deferred<Student[]>();
+    const movedLesson = lesson({ id: 'stale', time: '15:00', basePriceKopecks: 35_000 });
+    storageMocks.loadLessons
+      .mockResolvedValueOnce([lesson({ id: 'stale', basePriceKopecks: 35_000 })])
+      .mockImplementationOnce(() => olderFullLessons.promise)
+      .mockResolvedValueOnce([movedLesson]);
+    storageMocks.loadStudents
+      .mockResolvedValueOnce([maryam])
+      .mockImplementationOnce(() => olderFullStudents.promise);
+
+    await renderApp();
+    await vi.waitFor(() => expect(container.querySelector('.lesson-card')).not.toBeNull());
+
+    const refreshButton = container.querySelector<HTMLButtonElement>(
+      '.calendar-toolbar .small-icon-button',
+    );
+    await act(async () => refreshButton?.click());
+    await vi.waitFor(() => expect(storageMocks.loadLessons).toHaveBeenCalledTimes(2));
+
+    await moveFirstLessonTo('15:00');
+    await vi.waitFor(() => expect(storageMocks.loadLessons).toHaveBeenCalledTimes(3));
+
+    await act(async () => {
+      olderFullLessons.resolve([lesson({ id: 'stale', time: '13:00', basePriceKopecks: 35_000 })]);
+      olderFullStudents.resolve([maryam]);
+    });
+
+    await vi.waitFor(() => {
+      expect(container.querySelector('.lesson-card')?.textContent).toContain('15:00');
+    });
+  });
+
+  it('does not restore stale session data or synchronize it after logout', async () => {
+    const oldLessons = deferred<Lesson[]>();
+    const oldStudents = deferred<Student[]>();
+    const newLessons = deferred<Lesson[]>();
+    const newStudents = deferred<Student[]>();
+    let onAuthStateChange: ((event: string, session: unknown) => void) | undefined;
+    authMocks.onAuthStateChange.mockImplementation((listener) => {
+      onAuthStateChange = listener;
+      return { data: { subscription: { unsubscribe: authMocks.unsubscribe } } };
+    });
+    storageMocks.loadLessons
+      .mockImplementationOnce(() => oldLessons.promise)
+      .mockImplementationOnce(() => newLessons.promise);
+    storageMocks.loadStudents
+      .mockImplementationOnce(() => oldStudents.promise)
+      .mockImplementationOnce(() => newStudents.promise);
+
+    await renderApp();
+    await vi.waitFor(() => expect(storageMocks.loadLessons).toHaveBeenCalledTimes(1));
+
+    await act(async () => onAuthStateChange?.('SIGNED_OUT', null));
+    await act(async () => {
+      oldLessons.resolve([lesson({ id: 'stale', basePriceKopecks: 32_500 })]);
+      oldStudents.resolve([maryam]);
+    });
+    expect(container.querySelector('.login-shell')).not.toBeNull();
+
+    await act(async () => onAuthStateChange?.('SIGNED_IN', { user: { id: 'editor-2' } }));
+    await vi.waitFor(() => expect(storageMocks.loadLessons).toHaveBeenCalledTimes(2));
+    expect(container.querySelector('.lesson-card')).toBeNull();
+    expect(storageMocks.saveLessons).not.toHaveBeenCalled();
+
+    await act(async () => {
+      newLessons.resolve([lesson({ id: 'fresh', basePriceKopecks: 35_000 })]);
+      newStudents.resolve([maryam]);
+    });
+    await vi.waitFor(() => expect(container.querySelector('.lesson-card')).not.toBeNull());
   });
 
   it('shows a sync error without looping and retries after manual refresh', async () => {

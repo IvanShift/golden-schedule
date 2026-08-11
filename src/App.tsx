@@ -195,7 +195,8 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   const [students, setStudents] = useState<Student[]>([]);
   const [priceSyncRevision, setPriceSyncRevision] = useState(0);
   const refreshGeneration = useRef(0);
-  const priceSyncSaveQueue = useRef(Promise.resolve());
+  const dataMutationGeneration = useRef(0);
+  const lessonOperationQueue = useRef(Promise.resolve());
   const [draft, setDraft] = useState<DraftLesson | null>(null);
   const [lessonRepeatMode, setLessonRepeatMode] = useState<LessonRepeatMode>('single');
   const [studentDraft, setStudentDraft] = useState<DraftStudent>(() => createEmptyStudent());
@@ -215,29 +216,55 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     persistTheme(theme);
   }, [theme]);
 
-  async function refreshLessons(generation?: number) {
+  function beginRefresh() {
+    refreshGeneration.current += 1;
+    return refreshGeneration.current;
+  }
+
+  function beginDataMutation() {
+    dataMutationGeneration.current += 1;
+    beginRefresh();
+  }
+
+  function enqueueLessonOperation<Result>(operation: () => Promise<Result>) {
+    const operationAttempt = lessonOperationQueue.current.then(operation);
+    lessonOperationQueue.current = operationAttempt.then(
+      () => undefined,
+      () => undefined,
+    );
+    return operationAttempt;
+  }
+
+  async function refreshLessonsForGeneration(generation: number) {
     setIsLoading(true);
     setStatusMessage('');
 
     try {
       const loadedLessons = await loadLessons();
-      if (generation === undefined || generation === refreshGeneration.current) {
+      if (generation === refreshGeneration.current) {
         setLessons(sortLessons(loadedLessons));
       }
       return true;
     } catch {
-      if (generation === undefined || generation === refreshGeneration.current) {
+      if (generation === refreshGeneration.current) {
         setStatusMessage('Не удалось загрузить расписание. Проверь Supabase-настройки.');
       }
       return false;
     } finally {
-      if (generation === undefined || generation === refreshGeneration.current) {
+      if (generation === refreshGeneration.current) {
         setIsLoading(false);
       }
     }
   }
 
+  function refreshLessons() {
+    return refreshLessonsForGeneration(beginRefresh());
+  }
+
   function clearPrivateState() {
+    beginRefresh();
+    dataMutationGeneration.current += 1;
+    setPriceSyncRevision(0);
     setLessons([]);
     setStudents([]);
     setDraft(null);
@@ -247,19 +274,23 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     setStatusMessage('');
   }
 
-  async function refreshStudents(generation?: number) {
+  async function refreshStudentsForGeneration(generation: number) {
     try {
       const loadedStudents = await loadStudents();
-      if (generation === undefined || generation === refreshGeneration.current) {
+      if (generation === refreshGeneration.current) {
         setStudents(sortStudents(loadedStudents));
       }
       return true;
     } catch {
-      if (generation === undefined || generation === refreshGeneration.current) {
+      if (generation === refreshGeneration.current) {
         setStudents([]);
       }
       return false;
     }
+  }
+
+  function refreshStudents() {
+    return refreshStudentsForGeneration(beginRefresh());
   }
 
   useEffect(() => {
@@ -349,14 +380,14 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     }
 
     let isCurrent = true;
+    const mutationGeneration = dataMutationGeneration.current;
     setLessons((currentLessons) => mergeLessonUpdates(currentLessons, priceUpdates));
 
-    const saveAttempt = priceSyncSaveQueue.current.then(async () => {
-      if (isCurrent) {
+    const saveAttempt = enqueueLessonOperation(async () => {
+      if (isCurrent && mutationGeneration === dataMutationGeneration.current) {
         await saveLessons(priceUpdates);
       }
     });
-    priceSyncSaveQueue.current = saveAttempt.catch(() => {});
 
     void saveAttempt.catch(() => {
       if (isCurrent) {
@@ -498,11 +529,10 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   }
 
   async function refreshEverything() {
-    const generation = refreshGeneration.current + 1;
-    refreshGeneration.current = generation;
+    const generation = beginRefresh();
     const [lessonsLoaded, studentsLoaded] = await Promise.all([
-      refreshLessons(generation),
-      refreshStudents(generation),
+      refreshLessonsForGeneration(generation),
+      refreshStudentsForGeneration(generation),
     ]);
 
     if (generation === refreshGeneration.current && lessonsLoaded && studentsLoaded) {
@@ -570,12 +600,13 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     ]);
 
     setLessons(optimisticLessons);
+    beginDataMutation();
     setIsSaving(true);
     setStatusMessage('');
     closeEditor();
 
     try {
-      await saveLessons(normalizedLessons);
+      await enqueueLessonOperation(() => saveLessons(normalizedLessons));
       await refreshLessons();
     } catch (error) {
       setLessons(previousLessons);
@@ -592,13 +623,14 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
 
     const previousLessons = lessons;
 
+    beginDataMutation();
     setLessons((currentLessons) => currentLessons.filter((lesson) => lesson.id !== lessonId));
     setIsSaving(true);
     setStatusMessage('');
     closeEditor();
 
     try {
-      await removeLesson(lessonId);
+      await enqueueLessonOperation(() => removeLesson(lessonId));
     } catch {
       setLessons(previousLessons);
       setStatusMessage('Не удалось удалить урок. Попробуй еще раз.');
@@ -629,13 +661,14 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     const lessonIdsToDelete = lessonsToDelete.map((lesson) => lesson.id);
     const lessonIdsToDeleteSet = new Set(lessonIdsToDelete);
 
+    beginDataMutation();
     setLessons((currentLessons) => currentLessons.filter((lesson) => !lessonIdsToDeleteSet.has(lesson.id)));
     setIsSaving(true);
     setStatusMessage('');
     closeEditor();
 
     try {
-      await removeLessons(lessonIdsToDelete);
+      await enqueueLessonOperation(() => removeLessons(lessonIdsToDelete));
       await refreshLessons();
       setStatusMessage('Урок удален навсегда.');
     } catch {
@@ -677,6 +710,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
 
     const previousStudents = students;
 
+    beginDataMutation();
     setStudents(sortStudents([...students, normalizedStudent]));
     setStudentDraft(createEmptyStudent());
     setIsSaving(true);
@@ -707,6 +741,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     const updatedStudent = { ...studentToUpdate, pricePerLesson: normalizePrice(price) };
     const previousStudents = students;
 
+    beginDataMutation();
     setStudents((currentStudents) => sortStudents(currentStudents.map((student) => (student.id === studentId ? updatedStudent : student))));
     setStatusMessage('');
 
@@ -727,6 +762,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     const deletedStudent = students.find((student) => student.id === studentId);
     const previousStudents = students;
 
+    beginDataMutation();
     setStudents((currentStudents) => currentStudents.filter((student) => student.id !== studentId));
     setStatusMessage('');
     setIsSaving(true);
@@ -774,12 +810,13 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
       candidate,
     ]);
 
+    beginDataMutation();
     setLessons(optimisticLessons);
     setIsSaving(true);
     setStatusMessage('');
 
     try {
-      await saveLessons([candidate]);
+      await enqueueLessonOperation(() => saveLessons([candidate]));
       await refreshLessons();
     } catch (error) {
       setLessons(previousLessons);
