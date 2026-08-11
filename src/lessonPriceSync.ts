@@ -33,8 +33,11 @@ export function getStudentBasePriceKopecks(
   }
 
   const price = Number(student.pricePerLesson);
-  const normalizedPrice = Number.isFinite(price) && price > 0 ? Math.round(price) : 0;
-  return normalizedPrice * 100;
+  if (!Number.isFinite(price) || !Number.isInteger(price) || price < 0) {
+    return undefined;
+  }
+
+  return price * 100;
 }
 
 export function synchronizeUpcomingLessonPrice(

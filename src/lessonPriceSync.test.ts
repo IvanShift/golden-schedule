@@ -43,6 +43,21 @@ describe('future lesson price synchronization', () => {
     expect(getStudentBasePriceKopecks([maryam], 'physics', 'РњР°СЂСЊСЏРј')).toBeUndefined();
   });
 
+  it('accepts a zero price and rejects invalid student prices', () => {
+    const zeroPriceStudent = { ...maryam, pricePerLesson: 0 };
+    const fractionalPriceStudent = { ...maryam, pricePerLesson: 350.5 };
+    const negativePriceStudent = { ...maryam, pricePerLesson: -350 };
+    const infinitePriceStudent = { ...maryam, pricePerLesson: Infinity };
+
+    expect(getStudentBasePriceKopecks([zeroPriceStudent], 'english', 'РњР°СЂСЊСЏРј')).toBe(0);
+    expect(getStudentBasePriceKopecks([fractionalPriceStudent], 'english', 'РњР°СЂСЊСЏРј')).toBeUndefined();
+    expect(getStudentBasePriceKopecks([negativePriceStudent], 'english', 'РњР°СЂСЊСЏРј')).toBeUndefined();
+    expect(getStudentBasePriceKopecks([infinitePriceStudent], 'english', 'РњР°СЂСЊСЏРј')).toBeUndefined();
+
+    const upcoming = lesson({ time: '13:00' });
+    expect(synchronizeUpcomingLessonPrice(upcoming, [fractionalPriceStudent], now)).toBe(upcoming);
+  });
+
   it('updates stale and zero future prices but preserves history', () => {
     const lessons = [
       lesson({ id: 'past', time: '11:00', basePriceKopecks: 32_500 }),
