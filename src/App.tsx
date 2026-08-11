@@ -1,4 +1,4 @@
-import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, KeyRound, LogOut, Plus, RefreshCw, Save, Sparkles, Trash2, UserPlus, Users, X } from 'lucide-react';
 import type { DraftLesson, DraftStudent, Lesson, Student, Subject } from './types';
@@ -18,6 +18,7 @@ import {
 import { supabase } from './supabaseClient';
 import { canEdit, loadCurrentAccessLevel, type AccessLevel } from './accessControl';
 import { findLessonConflicts, formatPriceKopecks, getLessonEndTime, getLessonTotalPriceKopecks, isLessonWithinSchedule } from './lessonRules';
+import { collectFutureLessonPriceUpdates } from './lessonPriceSync';
 import { WorkspaceFrame } from './WorkspaceFrame';
 import { ThemeToggle } from './ThemeToggle';
 import {
@@ -146,6 +147,11 @@ function sortLessons(lessons: Lesson[]) {
   return [...lessons].sort((first, second) => `${first.date}${first.time}`.localeCompare(`${second.date}${second.time}`));
 }
 
+function mergeLessonUpdates(currentLessons: Lesson[], updates: Lesson[]) {
+  const updatesById = new Map(updates.map((lesson) => [lesson.id, lesson]));
+  return sortLessons(currentLessons.map((lesson) => updatesById.get(lesson.id) ?? lesson));
+}
+
 function getDayOfWeek(isoDate: string) {
   return new Date(`${isoDate}T12:00:00`).getDay();
 }
@@ -187,6 +193,9 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(getTodayIso()));
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
+  const [priceSyncRevision, setPriceSyncRevision] = useState(0);
+  const refreshGeneration = useRef(0);
+  const priceSyncSaveQueue = useRef(Promise.resolve());
   const [draft, setDraft] = useState<DraftLesson | null>(null);
   const [lessonRepeatMode, setLessonRepeatMode] = useState<LessonRepeatMode>('single');
   const [studentDraft, setStudentDraft] = useState<DraftStudent>(() => createEmptyStudent());
@@ -206,17 +215,25 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     persistTheme(theme);
   }, [theme]);
 
-  async function refreshLessons() {
+  async function refreshLessons(generation?: number) {
     setIsLoading(true);
     setStatusMessage('');
 
     try {
       const loadedLessons = await loadLessons();
-      setLessons(sortLessons(loadedLessons));
+      if (generation === undefined || generation === refreshGeneration.current) {
+        setLessons(sortLessons(loadedLessons));
+      }
+      return true;
     } catch {
-      setStatusMessage('Не удалось загрузить расписание. Проверь Supabase-настройки.');
+      if (generation === undefined || generation === refreshGeneration.current) {
+        setStatusMessage('Не удалось загрузить расписание. Проверь Supabase-настройки.');
+      }
+      return false;
     } finally {
-      setIsLoading(false);
+      if (generation === undefined || generation === refreshGeneration.current) {
+        setIsLoading(false);
+      }
     }
   }
 
@@ -230,12 +247,18 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     setStatusMessage('');
   }
 
-  async function refreshStudents() {
+  async function refreshStudents(generation?: number) {
     try {
       const loadedStudents = await loadStudents();
-      setStudents(sortStudents(loadedStudents));
+      if (generation === undefined || generation === refreshGeneration.current) {
+        setStudents(sortStudents(loadedStudents));
+      }
+      return true;
     } catch {
-      setStudents([]);
+      if (generation === undefined || generation === refreshGeneration.current) {
+        setStudents([]);
+      }
+      return false;
     }
   }
 
@@ -303,19 +326,48 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
       return;
     }
 
-    void refreshLessons();
-    void refreshStudents();
+    void refreshEverything();
 
     function refreshOnFocus() {
       if (scheduleStorageMode === 'online') {
-        void refreshLessons();
-        void refreshStudents();
+        void refreshEverything();
       }
     }
 
     window.addEventListener('focus', refreshOnFocus);
     return () => window.removeEventListener('focus', refreshOnFocus);
   }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isEditor || priceSyncRevision === 0) {
+      return;
+    }
+
+    const priceUpdates = collectFutureLessonPriceUpdates(lessons, students);
+    if (!priceUpdates.length) {
+      return;
+    }
+
+    let isCurrent = true;
+    setLessons((currentLessons) => mergeLessonUpdates(currentLessons, priceUpdates));
+
+    const saveAttempt = priceSyncSaveQueue.current.then(async () => {
+      if (isCurrent) {
+        await saveLessons(priceUpdates);
+      }
+    });
+    priceSyncSaveQueue.current = saveAttempt.catch(() => {});
+
+    void saveAttempt.catch(() => {
+      if (isCurrent) {
+        setStatusMessage('Не удалось обновить цены будущих уроков. Обнови данные, чтобы повторить попытку.');
+      }
+    });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [isEditor, priceSyncRevision]);
 
   const weekDays = useMemo(() => getWeekDays(weekStart), [weekStart]);
   const currentWeekLabel = `${dateFormatter.format(new Date(`${weekDays[0]}T12:00:00`))} - ${dateFormatter.format(
@@ -446,7 +498,16 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   }
 
   async function refreshEverything() {
-    await Promise.all([refreshLessons(), refreshStudents()]);
+    const generation = refreshGeneration.current + 1;
+    refreshGeneration.current = generation;
+    const [lessonsLoaded, studentsLoaded] = await Promise.all([
+      refreshLessons(generation),
+      refreshStudents(generation),
+    ]);
+
+    if (generation === refreshGeneration.current && lessonsLoaded && studentsLoaded) {
+      setPriceSyncRevision((revision) => revision + 1);
+    }
   }
 
   async function saveLesson(event: FormEvent<HTMLFormElement>) {

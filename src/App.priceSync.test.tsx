@@ -1,0 +1,262 @@
+// @vitest-environment happy-dom
+
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Lesson, Student } from './types';
+
+const authMocks = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  onAuthStateChange: vi.fn(),
+  unsubscribe: vi.fn(),
+}));
+
+const storageMocks = vi.hoisted(() => ({
+  loadLessons: vi.fn(),
+  loadStudents: vi.fn(),
+  saveLessons: vi.fn(),
+  saveStudent: vi.fn(),
+}));
+
+const accessMocks = vi.hoisted(() => ({
+  loadCurrentAccessLevel: vi.fn(),
+}));
+
+vi.mock('./supabaseClient', () => ({
+  supabase: {
+    auth: {
+      getSession: authMocks.getSession,
+      onAuthStateChange: authMocks.onAuthStateChange,
+      signInWithPassword: vi.fn(),
+      signOut: vi.fn(),
+    },
+  },
+}));
+
+vi.mock('./scheduleStorage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./scheduleStorage')>();
+
+  return {
+    ...actual,
+    getTodayIso: () => '2026-08-11',
+    loadLessons: storageMocks.loadLessons,
+    loadStudents: storageMocks.loadStudents,
+    saveLessons: storageMocks.saveLessons,
+    saveStudent: storageMocks.saveStudent,
+  };
+});
+
+vi.mock('./accessControl', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./accessControl')>();
+  return {
+    ...actual,
+    loadCurrentAccessLevel: accessMocks.loadCurrentAccessLevel,
+  };
+});
+
+import { App } from './App';
+
+class TestResizeObserver implements ResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+const maryam: Student = {
+  id: 'maryam',
+  firstName: 'Maryam',
+  lastName: 'K.',
+  subject: 'english',
+  pricePerLesson: 350,
+};
+
+function lesson(overrides: Partial<Lesson>): Lesson {
+  return {
+    id: 'lesson',
+    student: 'Maryam K.',
+    subject: 'english',
+    date: '2026-08-11',
+    time: '13:00',
+    durationMinutes: 60,
+    basePriceKopecks: 35_000,
+    note: '',
+    ...overrides,
+  };
+}
+
+function deferred<Value>() {
+  let resolve!: (value: Value) => void;
+  const promise = new Promise<Value>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
+  return { promise, resolve };
+}
+
+describe('future lesson price synchronization', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  async function renderApp() {
+    await act(async () => {
+      root.render(<App />);
+    });
+  }
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    globalThis.ResizeObserver = TestResizeObserver;
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 7, 11, 12, 0, 30));
+    authMocks.getSession.mockReset().mockResolvedValue({
+      data: { session: { user: { id: 'editor-1' } } },
+    });
+    authMocks.unsubscribe.mockReset();
+    authMocks.onAuthStateChange.mockReset().mockReturnValue({
+      data: { subscription: { unsubscribe: authMocks.unsubscribe } },
+    });
+    accessMocks.loadCurrentAccessLevel.mockReset().mockResolvedValue('editor');
+    storageMocks.loadStudents.mockReset().mockResolvedValue([maryam]);
+    storageMocks.loadLessons.mockReset().mockResolvedValue([
+      lesson({ id: 'past', time: '11:00', basePriceKopecks: 32_500 }),
+      lesson({ id: 'stale', time: '13:00', basePriceKopecks: 32_500 }),
+      lesson({ id: 'zero', time: '14:00', basePriceKopecks: 0 }),
+    ]);
+    storageMocks.saveLessons.mockReset().mockImplementation(async (saved: Lesson[]) => saved);
+    storageMocks.saveStudent.mockReset();
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('repairs only changed future lessons in one batch after editor data loads', async () => {
+    await renderApp();
+
+    await vi.waitFor(() => {
+      expect(storageMocks.saveLessons).toHaveBeenCalledTimes(1);
+    });
+    expect(storageMocks.saveLessons).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 'stale', basePriceKopecks: 35_000 }),
+      expect.objectContaining({ id: 'zero', basePriceKopecks: 35_000 }),
+    ]);
+  });
+
+  it('does not repair prices for a readonly user', async () => {
+    accessMocks.loadCurrentAccessLevel.mockResolvedValue('readonly');
+
+    await renderApp();
+
+    await vi.waitFor(() => {
+      expect(storageMocks.loadLessons).toHaveBeenCalledTimes(1);
+      expect(storageMocks.loadStudents).toHaveBeenCalledTimes(1);
+      expect(accessMocks.loadCurrentAccessLevel).toHaveBeenCalledTimes(1);
+    });
+    await act(async () => {});
+    expect(storageMocks.saveLessons).not.toHaveBeenCalled();
+  });
+
+  it('ignores an older refresh that finishes after a newer full refresh', async () => {
+    const olderLessons = deferred<Lesson[]>();
+    const olderStudents = deferred<Student[]>();
+    const newerMaryam = { ...maryam, pricePerLesson: 400 };
+    storageMocks.loadLessons
+      .mockImplementationOnce(() => olderLessons.promise)
+      .mockResolvedValueOnce([lesson({ id: 'stale', basePriceKopecks: 32_500 })]);
+    storageMocks.loadStudents
+      .mockImplementationOnce(() => olderStudents.promise)
+      .mockResolvedValueOnce([newerMaryam]);
+
+    await renderApp();
+    await vi.waitFor(() => {
+      expect(storageMocks.loadLessons).toHaveBeenCalledTimes(1);
+      expect(storageMocks.loadStudents).toHaveBeenCalledTimes(1);
+    });
+
+    const refreshButton = container.querySelector<HTMLButtonElement>(
+      '.calendar-toolbar .small-icon-button',
+    );
+    await act(async () => refreshButton?.click());
+    await vi.waitFor(() => {
+      expect(storageMocks.loadLessons).toHaveBeenCalledTimes(2);
+      expect(storageMocks.loadStudents).toHaveBeenCalledTimes(2);
+      expect(storageMocks.saveLessons).toHaveBeenCalledWith([
+        expect.objectContaining({ id: 'stale', basePriceKopecks: 40_000 }),
+      ]);
+    });
+
+    await act(async () => {
+      olderLessons.resolve([lesson({ id: 'stale', basePriceKopecks: 32_500 })]);
+      olderStudents.resolve([maryam]);
+    });
+
+    await vi.waitFor(() => expect(storageMocks.saveLessons).toHaveBeenCalledTimes(1));
+  });
+
+  it('persists the newer price batch last when refreshes overlap', async () => {
+    const firstSave = deferred<Lesson[]>();
+    const persistedBatches: Lesson[][] = [];
+    storageMocks.saveLessons
+      .mockImplementationOnce(() => firstSave.promise.then((saved) => {
+        persistedBatches.push(saved);
+        return saved;
+      }))
+      .mockImplementationOnce(async (saved: Lesson[]) => {
+        persistedBatches.push(saved);
+        return saved;
+      });
+
+    await renderApp();
+    await vi.waitFor(() => expect(storageMocks.saveLessons).toHaveBeenCalledTimes(1));
+
+    storageMocks.loadLessons.mockResolvedValue([
+      lesson({ id: 'stale', basePriceKopecks: 32_500 }),
+    ]);
+    storageMocks.loadStudents.mockResolvedValue([{ ...maryam, pricePerLesson: 400 }]);
+    const refreshButton = container.querySelector<HTMLButtonElement>(
+      '.calendar-toolbar .small-icon-button',
+    );
+    await act(async () => refreshButton?.click());
+    await vi.waitFor(() => {
+      expect(storageMocks.loadLessons).toHaveBeenCalledTimes(2);
+      expect(storageMocks.loadStudents).toHaveBeenCalledTimes(2);
+    });
+    expect(persistedBatches).toEqual([]);
+
+    await act(async () => {
+      firstSave.resolve([
+        lesson({ id: 'stale', basePriceKopecks: 35_000 }),
+      ]);
+    });
+
+    await vi.waitFor(() => expect(persistedBatches).toEqual([
+      [expect.objectContaining({ id: 'stale', basePriceKopecks: 35_000 })],
+      [expect.objectContaining({ id: 'stale', basePriceKopecks: 40_000 })],
+    ]));
+  });
+
+  it('shows a sync error without looping and retries after manual refresh', async () => {
+    storageMocks.saveLessons
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementationOnce(async (saved: Lesson[]) => saved);
+
+    await renderApp();
+
+    await vi.waitFor(() => {
+      expect(container.querySelector('.status-message')?.textContent)
+        .toContain('Не удалось обновить цены будущих уроков');
+    });
+    expect(storageMocks.saveLessons).toHaveBeenCalledTimes(1);
+
+    const refreshButton = container.querySelector<HTMLButtonElement>(
+      '.calendar-toolbar .small-icon-button',
+    );
+    await act(async () => refreshButton?.click());
+    await vi.waitFor(() => expect(storageMocks.saveLessons).toHaveBeenCalledTimes(2));
+  });
+});
