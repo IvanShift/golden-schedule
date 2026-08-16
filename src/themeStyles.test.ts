@@ -59,4 +59,8 @@ describe('theme stylesheet contract', () => {
   it('shows segmented radio focus on its visible label', () => {
     expect(styles).toMatch(/\.segmented-control label:focus-within\s*\{[^}]*outline:\s*3px solid var\(--focus-ring\)[^}]*outline-offset:\s*1px/s);
   });
+
+  it('gives the header slogan the approved stronger size', () => {
+    expect(styles).toMatch(/\.hero-line\s*\{[^}]*font-size:\s*16px;/s);
+  });
 });
