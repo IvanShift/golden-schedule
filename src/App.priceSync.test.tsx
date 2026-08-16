@@ -72,6 +72,14 @@ const maryam: Student = {
   pricePerLesson: 350,
 };
 
+const nora: Student = {
+  id: 'nora',
+  firstName: 'Nora',
+  lastName: 'S.',
+  subject: 'english',
+  pricePerLesson: 400,
+};
+
 function lesson(overrides: Partial<Lesson>): Lesson {
   return {
     id: 'lesson',
@@ -88,10 +96,12 @@ function lesson(overrides: Partial<Lesson>): Lesson {
 
 function deferred<Value>() {
   let resolve!: (value: Value) => void;
-  const promise = new Promise<Value>((resolvePromise) => {
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<Value>((resolvePromise, rejectPromise) => {
     resolve = resolvePromise;
+    reject = rejectPromise;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 describe('future lesson price synchronization', () => {
@@ -104,15 +114,16 @@ describe('future lesson price synchronization', () => {
     });
   }
 
-  function findSlot(time: string) {
+  function findSlot(time: string, dateLabel?: string) {
     const slot = Array.from(container.querySelectorAll<HTMLButtonElement>('.slot')).find((candidate) =>
-      candidate.getAttribute('aria-label')?.endsWith(`, ${time}`),
+      candidate.getAttribute('aria-label')?.endsWith(`, ${time}`)
+      && (!dateLabel || candidate.getAttribute('aria-label')?.includes(dateLabel)),
     );
     expect(slot).toBeDefined();
     return slot!;
   }
 
-  async function moveFirstLessonTo(time: string) {
+  async function moveFirstLessonTo(time: string, dateLabel?: string) {
     const lessonCard = container.querySelector<HTMLElement>('.lesson-card');
     expect(lessonCard).not.toBeNull();
 
@@ -120,7 +131,7 @@ describe('future lesson price synchronization', () => {
       lessonCard?.dispatchEvent(new Event('dragstart', { bubbles: true }));
     });
     await act(async () => {
-      findSlot(time).dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+      findSlot(time, dateLabel).dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
     });
   }
 
@@ -134,13 +145,16 @@ describe('future lesson price synchronization', () => {
     await act(async () => deleteButton?.click());
   }
 
-  async function changeStudentPrice(price: string) {
+  async function changeStudentPrice(price: string, studentName = 'Maryam K.') {
     const openStudentsButton = container.querySelector<HTMLButtonElement>('[title="Адепты"]');
     expect(openStudentsButton).not.toBeNull();
     await act(async () => openStudentsButton?.click());
 
-    const priceInput = document.body.querySelector<HTMLInputElement>('.student-price-field input');
-    expect(priceInput).not.toBeNull();
+    const studentItem = Array.from(document.body.querySelectorAll<HTMLLIElement>('.student-lists li')).find(
+      (candidate) => candidate.textContent?.includes(studentName),
+    );
+    const priceInput = studentItem?.querySelector<HTMLInputElement>('.student-price-field input');
+    expect(priceInput).toBeDefined();
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(priceInput, price);
       priceInput!.dispatchEvent(new Event('input', { bubbles: true }));
@@ -354,8 +368,186 @@ describe('future lesson price synchronization', () => {
       expect(storageMocks.saveLessons).toHaveBeenCalledWith([
         expect.objectContaining({ basePriceKopecks: 40_000 }),
       ]);
-      expect(storageMocks.loadLessons).toHaveBeenCalledTimes(2);
+      expect(storageMocks.loadLessons).toHaveBeenCalledTimes(3);
     });
+  });
+
+  it('does not resurrect a lesson deleted while a tariff save is pending', async () => {
+    const studentSave = deferred<Student>();
+    let persistedLessons = [lesson({ id: 'future', basePriceKopecks: 32_500 })];
+    storageMocks.loadLessons.mockImplementation(async () => persistedLessons);
+    storageMocks.loadStudents.mockResolvedValue([{ ...maryam, pricePerLesson: 325 }]);
+    storageMocks.saveStudent.mockImplementation(() => studentSave.promise);
+    storageMocks.removeLesson.mockImplementation(async (lessonId: string) => {
+      persistedLessons = persistedLessons.filter((candidate) => candidate.id !== lessonId);
+    });
+    storageMocks.saveLessons.mockImplementation(async (saved: Lesson[]) => {
+      const savedIds = new Set(saved.map((candidate) => candidate.id));
+      persistedLessons = [
+        ...persistedLessons.filter((candidate) => !savedIds.has(candidate.id)),
+        ...saved,
+      ];
+      return saved;
+    });
+
+    await renderApp();
+    await changeStudentPrice('350');
+    await vi.waitFor(() => expect(storageMocks.saveStudent).toHaveBeenCalledTimes(1));
+
+    await deleteFirstLesson();
+    await vi.waitFor(() => expect(storageMocks.removeLesson).toHaveBeenCalledTimes(1));
+    expect(persistedLessons).toEqual([]);
+
+    await act(async () => studentSave.resolve({ ...maryam, pricePerLesson: 350 }));
+    await vi.waitFor(() => expect(storageMocks.loadStudents).toHaveBeenCalledTimes(2));
+    expect(persistedLessons).toEqual([]);
+  });
+
+  it('preserves a lesson move made while a tariff save is pending', async () => {
+    const studentSave = deferred<Student>();
+    let persistedLessons = [lesson({ id: 'future', basePriceKopecks: 32_500 })];
+    storageMocks.loadLessons.mockImplementation(async () => persistedLessons);
+    storageMocks.loadStudents.mockResolvedValue([{ ...maryam, pricePerLesson: 325 }]);
+    storageMocks.saveStudent.mockImplementation(() => studentSave.promise);
+    storageMocks.saveLessons.mockImplementation(async (saved: Lesson[]) => {
+      const savedIds = new Set(saved.map((candidate) => candidate.id));
+      persistedLessons = [
+        ...persistedLessons.filter((candidate) => !savedIds.has(candidate.id)),
+        ...saved,
+      ];
+      return saved;
+    });
+
+    await renderApp();
+    await changeStudentPrice('350');
+    await vi.waitFor(() => expect(storageMocks.saveStudent).toHaveBeenCalledTimes(1));
+
+    await moveFirstLessonTo('15:00', '11 августа');
+    await vi.waitFor(() => {
+      expect(persistedLessons).toEqual([
+        expect.objectContaining({ id: 'future', time: '15:00', basePriceKopecks: 32_500 }),
+      ]);
+    });
+
+    await act(async () => studentSave.resolve({ ...maryam, pricePerLesson: 350 }));
+    await vi.waitFor(() => expect(storageMocks.loadStudents).toHaveBeenCalledTimes(2));
+    expect(persistedLessons).toEqual([
+      expect.objectContaining({ id: 'future', time: '15:00', basePriceKopecks: 35_000 }),
+    ]);
+  });
+
+  it('revalidates the tariff when a historical lesson is moved into the future', async () => {
+    storageMocks.loadLessons.mockResolvedValue([
+      lesson({ id: 'historical', time: '11:00', basePriceKopecks: 32_500 }),
+    ]);
+
+    await renderApp();
+    await vi.waitFor(() => expect(container.querySelector('.lesson-card')).not.toBeNull());
+    await moveFirstLessonTo('15:00', '11 августа');
+
+    await vi.waitFor(() => {
+      expect(storageMocks.saveLessons).toHaveBeenCalledWith([
+        expect.objectContaining({ id: 'historical', time: '15:00', basePriceKopecks: 35_000 }),
+      ]);
+    });
+  });
+
+  it('does not apply a rejected pending tariff when moving a lesson', async () => {
+    const studentSave = deferred<Student>();
+    let persistedLessons = [lesson({ id: 'historical', time: '11:00', basePriceKopecks: 32_500 })];
+    storageMocks.loadLessons.mockImplementation(async () => persistedLessons);
+    storageMocks.loadStudents.mockResolvedValue([{ ...maryam, pricePerLesson: 325 }]);
+    storageMocks.saveStudent.mockImplementation(() => studentSave.promise);
+    storageMocks.saveLessons.mockImplementation(async (saved: Lesson[]) => {
+      persistedLessons = saved;
+      return saved;
+    });
+
+    await renderApp();
+    await changeStudentPrice('350');
+    await vi.waitFor(() => expect(storageMocks.saveStudent).toHaveBeenCalledTimes(1));
+    await moveFirstLessonTo('15:00', '11 августа');
+    await vi.waitFor(() => expect(storageMocks.saveLessons).toHaveBeenCalledTimes(1));
+
+    await act(async () => studentSave.reject(new Error('tariff rejected')));
+    await vi.waitFor(() => {
+      expect(container.querySelector('.status-message')?.textContent)
+        .toContain('Не удалось сохранить цену адепта');
+    });
+    expect(persistedLessons).toEqual([
+      expect.objectContaining({ id: 'historical', time: '15:00', basePriceKopecks: 32_500 }),
+    ]);
+  });
+
+  it('does not apply a rejected pending tariff when saving a future lesson form', async () => {
+    const studentSave = deferred<Student>();
+    storageMocks.loadLessons.mockResolvedValue([]);
+    storageMocks.loadStudents.mockResolvedValue([{ ...maryam, pricePerLesson: 325 }]);
+    storageMocks.saveStudent.mockImplementation(() => studentSave.promise);
+
+    await renderApp();
+    const lessonForm = await openFutureLessonAndChooseStudent('Maryam K.');
+    await changeStudentPrice('350');
+    await vi.waitFor(() => expect(storageMocks.saveStudent).toHaveBeenCalledTimes(1));
+    await closeStudentManager();
+    await act(async () => {
+      lessonForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await vi.waitFor(() => expect(storageMocks.saveLessons).toHaveBeenCalledTimes(1));
+
+    await act(async () => studentSave.reject(new Error('tariff rejected')));
+    await vi.waitFor(() => {
+      expect(container.querySelector('.status-message')?.textContent)
+        .toContain('Не удалось сохранить цену адепта');
+    });
+    expect(storageMocks.saveLessons).toHaveBeenCalledWith([
+      expect.objectContaining({ student: 'Maryam K.', basePriceKopecks: 32_500 }),
+    ]);
+  });
+
+  it('does not propagate another student rejected optimistic tariff', async () => {
+    const maryamSave = deferred<Student>();
+    const persistedStudents = [
+      { ...maryam, pricePerLesson: 325 },
+      nora,
+    ];
+    storageMocks.loadStudents.mockResolvedValue(persistedStudents);
+    storageMocks.loadLessons.mockResolvedValue([
+      lesson({ id: 'maryam-future', basePriceKopecks: 32_500 }),
+      lesson({
+        id: 'nora-future',
+        student: 'Nora S.',
+        time: '14:00',
+        basePriceKopecks: 40_000,
+      }),
+    ]);
+    storageMocks.saveStudent.mockImplementation(async (saved: Student) => {
+      if (saved.id === maryam.id) {
+        return maryamSave.promise;
+      }
+      storageMocks.loadStudents.mockResolvedValue([
+        persistedStudents[0],
+        saved,
+      ]);
+      return saved;
+    });
+
+    await renderApp();
+    await changeStudentPrice('350', 'Maryam K.');
+    await changeStudentPrice('450', 'Nora S.');
+    await vi.waitFor(() => expect(storageMocks.saveStudent).toHaveBeenCalledTimes(1));
+
+    await act(async () => maryamSave.reject(new Error('maryam tariff rejected')));
+    await vi.waitFor(() => expect(storageMocks.saveStudent).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(storageMocks.saveLessons).toHaveBeenCalled());
+
+    const savedLessonUpdates = storageMocks.saveLessons.mock.calls.flatMap(([saved]) => saved);
+    expect(savedLessonUpdates).toContainEqual(
+      expect.objectContaining({ id: 'nora-future', basePriceKopecks: 45_000 }),
+    );
+    expect(savedLessonUpdates).not.toContainEqual(
+      expect.objectContaining({ id: 'maryam-future', basePriceKopecks: 35_000 }),
+    );
   });
 
   it('ignores an older refresh that finishes after a newer full refresh', async () => {
@@ -631,6 +823,29 @@ describe('future lesson price synchronization', () => {
       newStudents.resolve([maryam]);
     });
     await vi.waitFor(() => expect(container.querySelector('.lesson-card')).not.toBeNull());
+  });
+
+  it('cancels a queued lesson deletion after logout', async () => {
+    const backgroundSave = deferred<Lesson[]>();
+    let onAuthStateChange: ((event: string, session: unknown) => void) | undefined;
+    authMocks.onAuthStateChange.mockImplementation((listener) => {
+      onAuthStateChange = listener;
+      return { data: { subscription: { unsubscribe: authMocks.unsubscribe } } };
+    });
+    storageMocks.saveLessons.mockImplementationOnce(() => backgroundSave.promise);
+
+    await renderApp();
+    await vi.waitFor(() => expect(storageMocks.saveLessons).toHaveBeenCalledTimes(1));
+    await deleteFirstLesson();
+    expect(storageMocks.removeLesson).not.toHaveBeenCalled();
+
+    await act(async () => onAuthStateChange?.('SIGNED_OUT', null));
+    await act(async () => {
+      backgroundSave.resolve([lesson({ id: 'stale', basePriceKopecks: 35_000 })]);
+    });
+
+    await vi.waitFor(() => expect(container.querySelector('.login-shell')).not.toBeNull());
+    expect(storageMocks.removeLesson).not.toHaveBeenCalled();
   });
 
   it('clears user one data and reloads access and data for a direct user two session switch', async () => {

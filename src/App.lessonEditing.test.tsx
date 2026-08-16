@@ -253,7 +253,7 @@ describe('lesson editing', () => {
     expect(document.body.querySelector('.lesson-editor-error')?.textContent).toContain('21:00');
   });
 
-  it('moves a lesson with its duration and saved price unchanged', async () => {
+  it('moves a historical lesson into the future with its duration and current tariff', async () => {
     storageMocks.loadLessons.mockResolvedValue([lesson({ durationMinutes: 90, basePriceKopecks: 30_000 })]);
     await renderApp();
     await dragFirstLessonTo('11:00');
@@ -263,7 +263,7 @@ describe('lesson editing', () => {
         id: 'lesson-1',
         time: '11:00',
         durationMinutes: 90,
-        basePriceKopecks: 30_000,
+        basePriceKopecks: 32_500,
       }),
     ]);
   });

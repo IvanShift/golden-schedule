@@ -200,6 +200,9 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   const [students, setStudents] = useState<Student[]>([]);
   const [priceSyncRevision, setPriceSyncRevision] = useState(0);
   const activeSessionUserId = useRef<string | null>(null);
+  const activeAccessLevel = useRef<AccessLevel>('readonly');
+  const persistedStudents = useRef<Student[]>([]);
+  const mutationAuthorizationGeneration = useRef(0);
   const refreshGeneration = useRef(0);
   const dataMutationGeneration = useRef(0);
   const lessonOperationQueue = useRef(Promise.resolve());
@@ -235,8 +238,32 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     beginRefresh();
   }
 
+  function updateAccessLevel(nextAccessLevel: AccessLevel) {
+    if (canEdit(activeAccessLevel.current) && !canEdit(nextAccessLevel)) {
+      mutationAuthorizationGeneration.current += 1;
+    }
+    activeAccessLevel.current = nextAccessLevel;
+    setAccessLevel(nextAccessLevel);
+  }
+
+  function captureMutationAuthorization() {
+    return {
+      generation: mutationAuthorizationGeneration.current,
+      sessionUserId: activeSessionUserId.current,
+    };
+  }
+
+  function isMutationAuthorized(authorization: ReturnType<typeof captureMutationAuthorization>) {
+    return authorization.generation === mutationAuthorizationGeneration.current
+      && authorization.sessionUserId === activeSessionUserId.current
+      && canEdit(activeAccessLevel.current);
+  }
+
   function enqueueLessonOperation<Result>(operation: () => Promise<Result>) {
-    const operationAttempt = lessonOperationQueue.current.then(operation);
+    const authorization = captureMutationAuthorization();
+    const operationAttempt = lessonOperationQueue.current.then(() => (
+      isMutationAuthorized(authorization) ? operation() : undefined
+    ));
     lessonOperationQueue.current = operationAttempt.then(
       () => undefined,
       () => undefined,
@@ -245,7 +272,10 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   }
 
   function enqueueStudentOperation<Result>(operation: () => Promise<Result>) {
-    const operationAttempt = studentOperationQueue.current.then(operation);
+    const authorization = captureMutationAuthorization();
+    const operationAttempt = studentOperationQueue.current.then(() => (
+      isMutationAuthorized(authorization) ? operation() : undefined
+    ));
     studentOperationQueue.current = operationAttempt.then(
       () => undefined,
       () => undefined,
@@ -306,15 +336,19 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   function clearPrivateState() {
     beginRefresh();
     dataMutationGeneration.current += 1;
+    mutationAuthorizationGeneration.current += 1;
     lessonLoadGeneration.current += 1;
     setPriceSyncRevision(0);
     setIsLoading(false);
     setLessons([]);
     setStudents([]);
+    persistedStudents.current = [];
     setDraft(null);
     setIsStudentManagerOpen(false);
     setDraggedLessonId(null);
+    activeAccessLevel.current = 'readonly';
     setAccessLevel('readonly');
+    setIsSaving(false);
     setStatusMessage('');
   }
 
@@ -322,7 +356,9 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     try {
       const loadedStudents = await loadStudents();
       if (generation === refreshGeneration.current) {
-        setStudents(sortStudents(loadedStudents));
+        const sortedStudents = sortStudents(loadedStudents);
+        persistedStudents.current = sortedStudents;
+        setStudents(sortedStudents);
       }
       return true;
     } catch {
@@ -355,7 +391,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     if (!supabase) {
       activeSessionUserId.current = 'local';
       setSessionUserId('local');
-      setAccessLevel('editor');
+      updateAccessLevel('editor');
       setIsAuthenticated(true);
       setIsAuthLoading(false);
       return;
@@ -383,19 +419,19 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     let isMounted = true;
 
     if (!sessionUserId) {
-      setAccessLevel('readonly');
+      updateAccessLevel('readonly');
       return;
     }
 
     loadCurrentAccessLevel()
       .then((loadedAccessLevel) => {
         if (isMounted) {
-          setAccessLevel(loadedAccessLevel);
+          updateAccessLevel(loadedAccessLevel);
         }
       })
       .catch(() => {
         if (isMounted) {
-          setAccessLevel('readonly');
+          updateAccessLevel('readonly');
         }
       });
 
@@ -451,7 +487,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     });
 
     void saveAttempt.catch(() => {
-      if (isCurrent) {
+      if (isCurrent && mutationGeneration === dataMutationGeneration.current) {
         setStatusMessage('Не удалось обновить цены будущих уроков. Обнови данные, чтобы повторить попытку.');
       }
     });
@@ -591,7 +627,6 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     }
 
     const generation = beginRefresh();
-    const mutationGeneration = dataMutationGeneration.current;
 
     const [lessonsLoaded, studentsLoaded] = await Promise.all([
       refreshLessonsForGeneration(generation),
@@ -608,6 +643,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     if (!isEditor) {
       return;
     }
+    const authorization = captureMutationAuthorization();
 
     if (!draft || !draft.student.trim()) {
       return;
@@ -640,7 +676,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
 
     const priceReferenceTime = new Date();
     const normalizedLessons = rawLessons.map((lesson) =>
-      synchronizeUpcomingLessonPrice(lesson, students, priceReferenceTime),
+      synchronizeUpcomingLessonPrice(lesson, persistedStudents.current, priceReferenceTime),
     );
 
     if (normalizedLessons.some((lesson) => !isLessonWithinSchedule(lesson))) {
@@ -676,9 +712,14 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     try {
       await enqueueLessonOperation(async () => {
         await saveLessons(normalizedLessons);
-        await refreshLessons();
+        if (isMutationAuthorized(authorization)) {
+          await refreshLessons();
+        }
       });
     } catch (error) {
+      if (!isMutationAuthorized(authorization)) {
+        return;
+      }
       setLessons(previousLessons);
       setStatusMessage(getLessonPersistenceError(error, 'Не удалось сохранить урок. Попробуй еще раз.'));
     } finally {
@@ -690,6 +731,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     if (!isEditor) {
       return;
     }
+    const authorization = captureMutationAuthorization();
 
     const previousLessons = lessons;
 
@@ -702,6 +744,9 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     try {
       await enqueueLessonOperation(() => removeLesson(lessonId));
     } catch {
+      if (!isMutationAuthorized(authorization)) {
+        return;
+      }
       setLessons(previousLessons);
       setStatusMessage('Не удалось удалить урок. Попробуй еще раз.');
     } finally {
@@ -713,6 +758,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     if (!isEditor) {
       return;
     }
+    const authorization = captureMutationAuthorization();
 
     const targetLesson = lessons.find((lesson) => lesson.id === lessonId);
 
@@ -740,10 +786,17 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     try {
       await enqueueLessonOperation(async () => {
         await removeLessons(lessonIdsToDelete);
-        await refreshLessons();
+        if (isMutationAuthorized(authorization)) {
+          await refreshLessons();
+        }
       });
-      setStatusMessage('Урок удален навсегда.');
+      if (isMutationAuthorized(authorization)) {
+        setStatusMessage('Урок удален навсегда.');
+      }
     } catch {
+      if (!isMutationAuthorized(authorization)) {
+        return;
+      }
       setLessons(previousLessons);
       setStatusMessage('Не удалось удалить уроки. Попробуй еще раз.');
     } finally {
@@ -757,6 +810,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     if (!isEditor) {
       return;
     }
+    const authorization = captureMutationAuthorization();
 
     const normalizedStudent: Student = {
       id: crypto.randomUUID(),
@@ -791,9 +845,19 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     try {
       await enqueueStudentOperation(async () => {
         await saveStudentToStorage(normalizedStudent);
+        if (!isMutationAuthorized(authorization)) {
+          return;
+        }
+        persistedStudents.current = sortStudents([
+          ...persistedStudents.current.filter((student) => student.id !== normalizedStudent.id),
+          normalizedStudent,
+        ]);
         await refreshStudents();
       });
     } catch {
+      if (!isMutationAuthorized(authorization)) {
+        return;
+      }
       setStudents(previousStudents);
       setStatusMessage('Не удалось сохранить адепта. Попробуй еще раз.');
     } finally {
@@ -805,6 +869,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     if (!isEditor) {
       return;
     }
+    const authorization = captureMutationAuthorization();
 
     const studentToUpdate = students.find((student) => student.id === studentId);
 
@@ -825,18 +890,44 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     try {
       await enqueueStudentOperation(async () => {
         await saveStudentToStorage(updatedStudent);
-        const priceUpdates = collectFutureLessonPriceUpdates(lessons, updatedStudents);
-        if (priceUpdates.length) {
-          setLessons((currentLessons) => mergeLessonUpdates(currentLessons, priceUpdates));
-          try {
-            await enqueueLessonOperation(() => saveLessons(priceUpdates));
-          } catch {
+        if (!isMutationAuthorized(authorization)) {
+          return;
+        }
+        persistedStudents.current = sortStudents(
+          persistedStudents.current.map((student) => (
+            student.id === updatedStudent.id ? updatedStudent : student
+          )),
+        );
+        try {
+          await enqueueLessonOperation(async () => {
+            const currentLessons = await loadLessons();
+            if (!isMutationAuthorized(authorization)) {
+              return;
+            }
+            const priceUpdates = collectFutureLessonPriceUpdates(
+              currentLessons,
+              persistedStudents.current,
+            );
+            if (!priceUpdates.length) {
+              return;
+            }
+
+            setLessons((visibleLessons) => mergeLessonUpdates(visibleLessons, priceUpdates));
+            await saveLessons(priceUpdates);
+          });
+        } catch {
+          if (isMutationAuthorized(authorization)) {
             setStatusMessage('Цена ученика сохранена, но не удалось обновить будущие уроки. Обнови данные, чтобы повторить попытку.');
           }
         }
-        await refreshStudents();
+        if (isMutationAuthorized(authorization)) {
+          await refreshStudents();
+        }
       });
     } catch {
+      if (!isMutationAuthorized(authorization)) {
+        return;
+      }
       setStudents(previousStudents);
       setStatusMessage('Не удалось сохранить цену адепта. Попробуй еще раз.');
     }
@@ -846,6 +937,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     if (!isEditor) {
       return;
     }
+    const authorization = captureMutationAuthorization();
 
     const deletedStudent = students.find((student) => student.id === studentId);
     const previousStudents = students;
@@ -860,8 +952,16 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     }
 
     try {
-      await enqueueStudentOperation(() => removeStudent(studentId));
+      await enqueueStudentOperation(async () => {
+        await removeStudent(studentId);
+        if (isMutationAuthorized(authorization)) {
+          persistedStudents.current = persistedStudents.current.filter((student) => student.id !== studentId);
+        }
+      });
     } catch {
+      if (!isMutationAuthorized(authorization)) {
+        return;
+      }
       setStudents(previousStudents);
       setStatusMessage('Не удалось удалить адепта. Попробуй еще раз.');
     } finally {
@@ -873,6 +973,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     if (!isEditor) {
       return;
     }
+    const authorization = captureMutationAuthorization();
 
     const movedLesson = lessons.find((lesson) => lesson.id === lessonId);
 
@@ -880,7 +981,11 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
       return;
     }
 
-    const candidate = { ...movedLesson, date, time };
+    const candidate = synchronizeUpcomingLessonPrice(
+      { ...movedLesson, date, time },
+      persistedStudents.current,
+      new Date(),
+    );
 
     if (!isLessonWithinSchedule(candidate)) {
       setStatusMessage('Урок должен закончиться не позднее 21:00.');
@@ -906,9 +1011,14 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     try {
       await enqueueLessonOperation(async () => {
         await saveLessons([candidate]);
-        await refreshLessons();
+        if (isMutationAuthorized(authorization)) {
+          await refreshLessons();
+        }
       });
     } catch (error) {
+      if (!isMutationAuthorized(authorization)) {
+        return;
+      }
       setLessons(previousLessons);
       setStatusMessage(getLessonPersistenceError(error, 'Не удалось перенести урок. Попробуй еще раз.'));
     } finally {
