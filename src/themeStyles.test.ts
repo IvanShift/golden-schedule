@@ -63,4 +63,10 @@ describe('theme stylesheet contract', () => {
   it('gives the header slogan the approved stronger size', () => {
     expect(styles).toMatch(/\.hero-line\s*\{[^}]*font-size:\s*16px;/s);
   });
+
+  it('keeps the Mora icon minimal and aligned with neighboring controls', () => {
+    expect(styles).toMatch(/\.mora-icon\s*\{[^}]*width:\s*20px;[^}]*height:\s*20px;[^}]*display:\s*block;/s);
+    expect(styles).not.toMatch(/\.mora-(star|mark|cut|inner-ring)\s*\{/);
+    expect(styles).not.toMatch(/\.mora-icon\s*\{[^}]*drop-shadow/s);
+  });
 });
