@@ -1,14 +1,16 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { App } from './App';
+import { RootApp } from './RootApp';
 import './styles.css';
 import { applyTheme, readStoredTheme } from './theme';
+import { parsePublicScheduleRoute } from './publicScheduleRoute';
 
-const initialTheme = readStoredTheme();
+const route = parsePublicScheduleRoute(window.location.hash);
+const initialTheme = route.mode === 'public' ? 'light' : readStoredTheme();
 applyTheme(initialTheme);
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App initialTheme={initialTheme} />
+    <RootApp route={route} initialTheme={initialTheme} />
   </React.StrictMode>,
 );
