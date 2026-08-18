@@ -99,6 +99,307 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* The shared view deliberately remains light, even if the editor saved dark mode. */
+.public-schedule-page {
+  color-scheme: light;
+  --public-page-background: #f6efe0;
+  --public-surface-panel: linear-gradient(130deg, rgba(255, 251, 240, 0.96), rgba(236, 220, 181, 0.92));
+  --public-surface-control: rgba(255, 251, 240, 0.92);
+  --public-surface-control-hover: #fff8e6;
+  --public-text-primary: #241914;
+  --public-text-heading: #2a1b15;
+  --public-text-secondary: #5d4631;
+  --public-text-muted: #74501f;
+  --public-border-panel: rgba(173, 127, 48, 0.34);
+  --public-border-default: rgba(172, 126, 47, 0.38);
+  --public-shadow-panel: 0 18px 45px rgba(55, 34, 18, 0.12);
+  --public-calendar-background: #fffaf0;
+  --public-calendar-header: linear-gradient(180deg, rgba(55, 35, 24, 0.98), rgba(88, 57, 32, 0.98));
+  --public-calendar-grid: rgba(145, 103, 43, 0.34);
+  --public-calendar-slot: rgba(255, 252, 244, 0.72);
+  --public-time-text: #8a6022;
+  --public-time-heading: #e8bf5f;
+  --public-day-text: #fff5da;
+  --public-day-date: #d9bc7a;
+  --public-english-background: linear-gradient(180deg, #fff5e7, #e2c8a6);
+  --public-english-border: rgba(101, 74, 49, 0.72);
+  --public-english-accent: #7d6042;
+  --public-english-label: #654a31;
+  --public-physics-background: linear-gradient(180deg, #fff4c9, #f0cf7c);
+  --public-physics-border: rgba(184, 132, 37, 0.68);
+  --public-physics-accent: #d7a33d;
+  --public-lesson-label: #74501f;
+  --public-lesson-text: #241914;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 32px 20px;
+  color: var(--public-text-primary);
+  background:
+    linear-gradient(rgba(255, 250, 238, 0.9), rgba(255, 250, 238, 0.9)),
+    repeating-linear-gradient(135deg, rgba(180, 132, 52, 0.12) 0 1px, transparent 1px 28px),
+    var(--public-page-background);
+}
+
+.public-schedule-panel {
+  width: min(100%, 1180px);
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--public-border-panel);
+  border-radius: 14px;
+  background: var(--public-surface-panel);
+  box-shadow: var(--public-shadow-panel);
+}
+
+.public-schedule-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px;
+}
+
+.public-schedule-header p,
+.public-schedule-header h1,
+.public-empty-week {
+  margin: 0;
+}
+
+.public-schedule-header p {
+  color: var(--public-text-muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.public-schedule-header h1 {
+  margin-top: 4px;
+  color: var(--public-text-heading);
+  font-size: clamp(20px, 3vw, 28px);
+}
+
+.public-week-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.public-week-button,
+.public-today-button,
+.public-retry-button {
+  border: 1px solid var(--public-border-default);
+  border-radius: 8px;
+  background: var(--public-surface-control);
+  color: var(--public-text-primary);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+}
+
+.public-week-button,
+.public-today-button {
+  min-height: 38px;
+  padding: 7px 11px;
+}
+
+.public-week-button:hover:not(:disabled),
+.public-today-button:hover,
+.public-retry-button:hover {
+  background: var(--public-surface-control-hover);
+}
+
+.public-week-button:disabled {
+  border-color: rgba(132, 108, 79, 0.4);
+  color: #6e6255;
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.public-empty-week {
+  padding: 0 22px 18px;
+  color: var(--public-text-secondary);
+  font-weight: 700;
+}
+
+.public-calendar {
+  overflow-x: auto;
+  border-top: 1px solid var(--public-border-panel);
+  background: var(--public-calendar-background);
+}
+
+.public-calendar-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: 66px repeat(7, minmax(112px, 1fr));
+  min-width: 850px;
+}
+
+.public-calendar-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--public-calendar-header);
+}
+
+.public-time-heading,
+.public-day-heading,
+.public-time-cell {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 8px;
+}
+
+.public-time-heading,
+.public-time-cell {
+  justify-content: center;
+  border-right: 1px solid var(--public-calendar-grid);
+  color: var(--public-time-text);
+  font-weight: 900;
+}
+
+.public-time-heading {
+  color: var(--public-time-heading);
+}
+
+.public-day-heading {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  border-right: 1px solid rgba(232, 191, 95, 0.32);
+  color: var(--public-day-text);
+  text-transform: capitalize;
+}
+
+.public-day-heading span {
+  color: var(--public-day-date);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.public-calendar-row {
+  border-top: 1px solid var(--public-calendar-grid);
+}
+
+.public-slot {
+  position: relative;
+  min-height: 92px;
+  overflow: visible;
+  border-right: 1px solid var(--public-calendar-grid);
+  background: var(--public-calendar-slot);
+}
+
+.public-lesson-card {
+  position: absolute;
+  top: calc(var(--lesson-offset, 0%) + 4px);
+  right: 10px;
+  left: 10px;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+  width: calc(100% - 20px);
+  height: calc(var(--lesson-height, 100%) - 8px);
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 7px;
+  border: 1px solid;
+  border-radius: 8px;
+  box-shadow: 0 12px 24px rgba(55, 34, 18, 0.18);
+}
+
+.public-lesson-card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  content: '';
+  background: var(--public-physics-accent);
+}
+
+.public-lesson-card span {
+  color: var(--public-lesson-label);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.public-lesson-card .lesson-time {
+  white-space: nowrap;
+}
+
+.public-lesson-card strong {
+  color: var(--public-lesson-text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.public-lesson-card.subject-english {
+  border-color: var(--public-english-border);
+  background: var(--public-english-background);
+}
+
+.public-lesson-card.subject-english::before {
+  background: var(--public-english-accent);
+}
+
+.public-lesson-card.subject-english > span {
+  color: var(--public-english-label);
+}
+
+.public-lesson-card.subject-physics {
+  border-color: var(--public-physics-border);
+  background: var(--public-physics-background);
+}
+
+.public-schedule-state {
+  display: grid;
+  place-items: center;
+}
+
+.public-schedule-state > section {
+  width: min(100%, 440px);
+  padding: 28px;
+  border: 1px solid var(--public-border-panel);
+  border-radius: 14px;
+  background: var(--public-surface-panel);
+  box-shadow: var(--public-shadow-panel);
+}
+
+.public-schedule-state h1,
+.public-schedule-state p {
+  margin: 0;
+}
+
+.public-schedule-state p {
+  margin-top: 10px;
+  color: var(--public-text-secondary);
+}
+
+.public-retry-button {
+  margin-top: 18px;
+  padding: 9px 14px;
+}
+
+@media (max-width: 760px) {
+  .public-schedule-page {
+    padding: 14px 10px;
+  }
+
+  .public-schedule-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px;
+  }
+
+  .public-week-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .public-today-button {
+    flex: 1;
+  }
+}
+
 :root[data-theme='dark'] {
   color-scheme: dark;
   --page-background: linear-gradient(rgba(43, 28, 20, 0.93), rgba(43, 28, 20, 0.93)), repeating-linear-gradient(135deg, rgba(199, 155, 85, 0.06) 0 1px, transparent 1px 28px), #2b1c14;
