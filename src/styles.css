@@ -1156,6 +1156,35 @@ p {
   background: var(--surface-panel-strong);
 }
 
+.share-schedule-modal {
+  width: min(620px, 100%);
+}
+
+.share-schedule-field {
+  min-width: 0;
+}
+
+.share-schedule-link {
+  user-select: all;
+}
+
+.share-schedule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.share-schedule-actions button {
+  min-height: 42px;
+}
+
+.share-schedule-status {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 800;
+}
+
 .lesson-modal header {
   display: flex;
   align-items: flex-start;

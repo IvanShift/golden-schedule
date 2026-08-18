@@ -1,6 +1,6 @@
 import { type CSSProperties, type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, KeyRound, LogOut, Plus, RefreshCw, Save, Sparkles, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, KeyRound, LogOut, Plus, RefreshCw, Save, Share2, Sparkles, Trash2, UserPlus, Users, X } from 'lucide-react';
 import type { DraftLesson, DraftStudent, Lesson, Student, Subject } from './types';
 import { CHARACTER_ARTWORK } from './characterArtwork';
 import {
@@ -25,6 +25,7 @@ import {
 } from './lessonPriceSync';
 import { WorkspaceFrame } from './WorkspaceFrame';
 import { ThemeToggle } from './ThemeToggle';
+import { ShareScheduleDialog } from './ShareScheduleDialog';
 import {
   applyTheme,
   DEFAULT_THEME,
@@ -213,6 +214,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
   const [lessonRepeatMode, setLessonRepeatMode] = useState<LessonRepeatMode>('single');
   const [studentDraft, setStudentDraft] = useState<DraftStudent>(() => createEmptyStudent());
   const [isStudentManagerOpen, setIsStudentManagerOpen] = useState(false);
+  const [isShareScheduleOpen, setIsShareScheduleOpen] = useState(false);
   const [showPrices, setShowPrices] = useState(false);
   const [draggedLessonId, setDraggedLessonId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -345,6 +347,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     persistedStudents.current = [];
     setDraft(null);
     setIsStudentManagerOpen(false);
+    setIsShareScheduleOpen(false);
     setDraggedLessonId(null);
     activeAccessLevel.current = 'readonly';
     setAccessLevel('readonly');
@@ -444,6 +447,7 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
     if (previousIsEditor.current && !isEditor) {
       beginDataMutation();
       setPriceSyncRevision(0);
+      setIsShareScheduleOpen(false);
     }
 
     previousIsEditor.current = isEditor;
@@ -1105,6 +1109,16 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
               <p className="hero-line">Контракты соблюдаются, уроки выполняются</p>
             </div>
             <div className="week-controls" aria-label="Навигация по неделям">
+              {isEditor && (
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => setIsShareScheduleOpen(true)}
+                  title="Поделиться расписанием"
+                >
+                  <Share2 size={18} />
+                </button>
+              )}
               <ThemeToggle theme={theme} onToggle={toggleTheme} />
               <button
                 type="button"
@@ -1534,6 +1548,9 @@ export function App({ initialTheme = DEFAULT_THEME }: AppProps) {
           document.body,
         )}
       </main>
+      {isShareScheduleOpen && isEditor && (
+        <ShareScheduleDialog onClose={() => setIsShareScheduleOpen(false)} />
+      )}
     </WorkspaceFrame>
   );
 }
