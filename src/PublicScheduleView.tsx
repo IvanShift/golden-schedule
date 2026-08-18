@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import {
   loadPublicScheduleWeek,
   PublicScheduleLoadError,
@@ -14,6 +14,8 @@ const SUBJECT_LABELS: Record<Subject, string> = {
 };
 const dayFormatter = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' });
 const dateFormatter = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit' });
+
+export const PUBLIC_SCHEDULE_REFRESH_MS = 15_000;
 
 export type PublicScheduleViewProps = {
   token: string | null;
@@ -73,9 +75,12 @@ export function PublicScheduleView({
   const [weekStart, setWeekStart] = useState(currentWeekStart);
   const [lessons, setLessons] = useState<PublicLesson[]>([]);
   const [isInitialLoading, setIsInitialLoading] = useState(Boolean(token));
+  const [hasSuccessfulData, setHasSuccessfulData] = useState(false);
   const [isUnavailable, setIsUnavailable] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [retryNumber, setRetryNumber] = useState(0);
+  const hasSuccessfulDataRef = useRef(false);
+  const requestGenerationRef = useRef(0);
   const weekDays = useMemo(() => getWeekDays(weekStart), [weekStart]);
   const lessonsBySlot = useMemo(() => {
     return lessons.reduce<Record<string, PublicLesson[]>>((bySlot, lesson) => {
@@ -95,20 +100,29 @@ export function PublicScheduleView({
     }
 
     let active = true;
-    setIsInitialLoading(true);
     setIsUnavailable(false);
-    setStatusMessage(null);
 
-    void loadWeek(token, weekStart)
-      .then((nextLessons) => {
-        if (!active) {
+    const refresh = async () => {
+      const generation = ++requestGenerationRef.current;
+      const isInitialRequest = !hasSuccessfulDataRef.current;
+      if (isInitialRequest) {
+        setIsInitialLoading(true);
+        setStatusMessage(null);
+      }
+
+      try {
+        const nextLessons = await loadWeek(token, weekStart);
+        if (!active || generation !== requestGenerationRef.current) {
           return;
         }
+        hasSuccessfulDataRef.current = true;
+        setHasSuccessfulData(true);
         setLessons(nextLessons);
         setIsInitialLoading(false);
-      })
-      .catch((error: unknown) => {
-        if (!active) {
+        setIsUnavailable(false);
+        setStatusMessage(null);
+      } catch (error: unknown) {
+        if (!active || generation !== requestGenerationRef.current) {
           return;
         }
         setIsInitialLoading(false);
@@ -117,14 +131,37 @@ export function PublicScheduleView({
           return;
         }
         setStatusMessage(
-          error instanceof PublicScheduleLoadError
-            ? error.message
-            : 'Не удалось загрузить расписание',
+          hasSuccessfulDataRef.current
+            ? 'Не удалось обновить'
+            : error instanceof PublicScheduleLoadError
+              ? error.message
+              : 'Не удалось загрузить расписание',
         );
-      });
+      }
+    };
+
+    void refresh();
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') {
+        void refresh();
+      }
+    }, PUBLIC_SCHEDULE_REFRESH_MS);
+    const handleFocus = () => void refresh();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void refresh();
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       active = false;
+      requestGenerationRef.current += 1;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [loadWeek, retryNumber, token, weekStart]);
 
@@ -149,7 +186,7 @@ export function PublicScheduleView({
     );
   }
 
-  if (statusMessage) {
+  if (statusMessage && !hasSuccessfulData) {
     return (
       <main className="public-schedule-page public-schedule-state" data-theme="light">
         <section role="alert">
@@ -197,6 +234,8 @@ export function PublicScheduleView({
             </button>
           </nav>
         </header>
+
+        {statusMessage && <p className="public-refresh-status" role="status">{statusMessage}</p>}
 
         {!lessons.length && <p className="public-empty-week">На этой неделе занятий нет</p>}
 
