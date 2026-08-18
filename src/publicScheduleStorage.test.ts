@@ -68,4 +68,14 @@ describe('public schedule storage', () => {
       new PublicScheduleLoadError('Не удалось загрузить расписание'),
     );
   });
+
+  it('hides rejected RPC transport errors behind the public load error', async () => {
+    supabaseMocks.rpc.mockRejectedValue(new Error('raw transport secret'));
+
+    const error = await loadPublicScheduleWeek(token, weekStart).catch((caughtError: unknown) => caughtError);
+
+    expect(error).toBeInstanceOf(PublicScheduleLoadError);
+    expect((error as Error).message).toBe('Не удалось загрузить расписание');
+    expect((error as Error).message).not.toContain('raw transport secret');
+  });
 });

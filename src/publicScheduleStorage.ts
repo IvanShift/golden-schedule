@@ -25,10 +25,17 @@ export async function loadPublicScheduleWeek(token: string, weekStart: string): 
     throw new PublicScheduleLoadError('Не удалось загрузить расписание');
   }
 
-  const { data, error } = await supabase.rpc('get_public_schedule_week', {
-    p_token: token,
-    p_week_start: weekStart,
-  });
+  let result;
+  try {
+    result = await supabase.rpc('get_public_schedule_week', {
+      p_token: token,
+      p_week_start: weekStart,
+    });
+  } catch {
+    throw new PublicScheduleLoadError('Не удалось загрузить расписание');
+  }
+
+  const { data, error } = result;
 
   if (error) {
     if (String(error.message).includes('public_schedule_unavailable')) {

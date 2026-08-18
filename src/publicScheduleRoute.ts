@@ -1,5 +1,5 @@
 const UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
-const PUBLIC_PREFIX = '#/schedule/';
+const PUBLIC_NAMESPACE = '#/schedule';
 const PUBLIC_ROUTE = new RegExp(`^#/schedule/(${UUID_PATTERN})$`, 'i');
 
 export type PublicScheduleRoute =
@@ -7,7 +7,7 @@ export type PublicScheduleRoute =
   | { mode: 'public'; token: string | null };
 
 export function parsePublicScheduleRoute(hash: string): PublicScheduleRoute {
-  if (!hash.startsWith(PUBLIC_PREFIX)) {
+  if (hash !== PUBLIC_NAMESPACE && !hash.startsWith(`${PUBLIC_NAMESPACE}/`)) {
     return { mode: 'authenticated' };
   }
 

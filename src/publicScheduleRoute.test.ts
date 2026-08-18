@@ -14,6 +14,8 @@ describe('public schedule route', () => {
   });
 
   it('keeps malformed public routes in public unavailable mode', () => {
+    expect(parsePublicScheduleRoute('#/schedule')).toEqual({ mode: 'public', token: null });
+    expect(parsePublicScheduleRoute('#/schedule/')).toEqual({ mode: 'public', token: null });
     expect(parsePublicScheduleRoute('#/schedule/not-a-token')).toEqual({ mode: 'public', token: null });
     expect(parsePublicScheduleRoute(`#/schedule/${token}/extra`)).toEqual({ mode: 'public', token: null });
   });
