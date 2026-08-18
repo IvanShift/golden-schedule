@@ -79,8 +79,11 @@ export function PublicScheduleView({
   const [isUnavailable, setIsUnavailable] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [retryNumber, setRetryNumber] = useState(0);
+  const [stateToken, setStateToken] = useState(token);
+  const activeTokenRef = useRef(token);
   const hasSuccessfulDataRef = useRef(false);
   const requestGenerationRef = useRef(0);
+  const unavailableTokenRef = useRef<string | null>(null);
   const weekDays = useMemo(() => getWeekDays(weekStart), [weekStart]);
   const lessonsBySlot = useMemo(() => {
     return lessons.reduce<Record<string, PublicLesson[]>>((bySlot, lesson) => {
@@ -95,14 +98,32 @@ export function PublicScheduleView({
   }, []);
 
   useEffect(() => {
-    if (!token) {
+    if (activeTokenRef.current !== token) {
+      activeTokenRef.current = token;
+      unavailableTokenRef.current = null;
+      hasSuccessfulDataRef.current = false;
+      setStateToken(token);
+      setLessons([]);
+      setHasSuccessfulData(false);
+      setIsInitialLoading(Boolean(token));
+      setIsUnavailable(false);
+      setStatusMessage(null);
+    }
+
+    if (!token || unavailableTokenRef.current === token) {
       return;
     }
 
+    const activeToken = token;
     let active = true;
     setIsUnavailable(false);
 
-    const refresh = async () => {
+    let intervalId: number | null = null;
+
+    async function refresh() {
+      if (unavailableTokenRef.current === activeToken) {
+        return;
+      }
       const generation = ++requestGenerationRef.current;
       const isInitialRequest = !hasSuccessfulDataRef.current;
       if (isInitialRequest) {
@@ -111,7 +132,7 @@ export function PublicScheduleView({
       }
 
       try {
-        const nextLessons = await loadWeek(token, weekStart);
+        const nextLessons = await loadWeek(activeToken, weekStart);
         if (!active || generation !== requestGenerationRef.current) {
           return;
         }
@@ -127,6 +148,8 @@ export function PublicScheduleView({
         }
         setIsInitialLoading(false);
         if (error instanceof PublicScheduleUnavailableError) {
+          unavailableTokenRef.current = activeToken;
+          stopRefreshLifecycle();
           setIsUnavailable(true);
           return;
         }
@@ -138,34 +161,45 @@ export function PublicScheduleView({
               : 'Не удалось загрузить расписание',
         );
       }
-    };
+    }
 
-    void refresh();
-
-    const intervalId = window.setInterval(() => {
-      if (document.visibilityState !== 'hidden') {
-        void refresh();
-      }
-    }, PUBLIC_SCHEDULE_REFRESH_MS);
     const handleFocus = () => void refresh();
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         void refresh();
       }
     };
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+    const stopRefreshLifecycle = () => {
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
+      }
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+
+    void refresh();
+
+    if (unavailableTokenRef.current !== activeToken) {
+      intervalId = window.setInterval(() => {
+        if (document.visibilityState !== 'hidden') {
+          void refresh();
+        }
+      }, PUBLIC_SCHEDULE_REFRESH_MS);
+      window.addEventListener('focus', handleFocus);
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
 
     return () => {
       active = false;
       requestGenerationRef.current += 1;
-      window.clearInterval(intervalId);
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      stopRefreshLifecycle();
     };
   }, [loadWeek, retryNumber, token, weekStart]);
 
-  if (!token || isUnavailable) {
+  const isTokenStateCurrent = stateToken === token;
+
+  if (!token || (isTokenStateCurrent && isUnavailable)) {
     return (
       <main className="public-schedule-page public-schedule-state" data-theme="light">
         <section role="alert">
@@ -176,7 +210,7 @@ export function PublicScheduleView({
     );
   }
 
-  if (isInitialLoading) {
+  if (!isTokenStateCurrent || isInitialLoading) {
     return (
       <main className="public-schedule-page public-schedule-state" data-theme="light">
         <section aria-live="polite">

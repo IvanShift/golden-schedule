@@ -3,10 +3,15 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PublicScheduleLoadError, type PublicLesson } from './publicScheduleStorage';
+import {
+  PublicScheduleLoadError,
+  PublicScheduleUnavailableError,
+  type PublicLesson,
+} from './publicScheduleStorage';
 import { PublicScheduleView } from './PublicScheduleView';
 
 const token = '123e4567-e89b-42d3-a456-426614174000';
+const replacementToken = '987e6543-e21b-42d3-a456-426614174999';
 const currentWeekStart = '2026-08-17';
 const nextWeekStart = '2026-08-24';
 const fixedNow = () => new Date('2026-08-19T12:00:00');
@@ -26,6 +31,11 @@ const nextLessons: PublicLesson[] = [{
   date: nextWeekStart,
   time: '11:00',
   durationMinutes: 60,
+}];
+
+const replacementTokenLessons: PublicLesson[] = [{
+  ...nextLessons[0],
+  date: currentWeekStart,
 }];
 
 function deferred<T>() {
@@ -62,6 +72,14 @@ describe('public schedule refresh lifecycle', () => {
   async function renderView(loadWeek: (token: string, weekStart: string) => Promise<PublicLesson[]>) {
     await act(async () => {
       root?.render(<PublicScheduleView token={token} now={fixedNow} loadWeek={loadWeek} />);
+    });
+  }
+
+  async function renderReplacementToken(
+    loadWeek: (token: string, weekStart: string) => Promise<PublicLesson[]>,
+  ) {
+    await act(async () => {
+      root?.render(<PublicScheduleView token={replacementToken} now={fixedNow} loadWeek={loadWeek} />);
     });
   }
 
@@ -187,6 +205,93 @@ describe('public schedule refresh lifecycle', () => {
     });
     expect(container.textContent).not.toContain('Не удалось обновить');
     expect(container.textContent).toContain('Катя 1');
+  });
+
+  it('stops refreshing after the current token becomes unavailable', async () => {
+    const loadWeek = vi.fn()
+      .mockResolvedValueOnce(currentLessons)
+      .mockRejectedValueOnce(new PublicScheduleUnavailableError('unavailable'))
+      .mockResolvedValue([]);
+    await renderView(loadWeek);
+
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(container.textContent).toContain('Ссылка больше не действует');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(refreshMs);
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(loadWeek).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain('Ссылка больше не действует');
+    expect(container.textContent).not.toContain('Катя 1');
+  });
+
+  it('clears token A rows while token B is pending and ignores a late token A refresh', async () => {
+    const oldTokenRefresh = deferred<PublicLesson[]>();
+    const newTokenLoad = deferred<PublicLesson[]>();
+    const loadWeek = vi.fn()
+      .mockResolvedValueOnce(currentLessons)
+      .mockReturnValueOnce(oldTokenRefresh.promise)
+      .mockReturnValueOnce(newTokenLoad.promise);
+    await renderView(loadWeek);
+
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await renderReplacementToken(loadWeek);
+
+    expect(container.textContent).toContain('Загрузка расписания');
+    expect(container.textContent).not.toContain('Катя 1');
+
+    await act(async () => {
+      newTokenLoad.resolve(replacementTokenLessons);
+      await newTokenLoad.promise;
+    });
+    expect(container.textContent).toContain('Миша 1');
+
+    await act(async () => {
+      oldTokenRefresh.resolve(currentLessons);
+      await oldTokenRefresh.promise;
+    });
+    expect(container.textContent).toContain('Миша 1');
+    expect(container.textContent).not.toContain('Катя 1');
+  });
+
+  it('treats token B transient failure as an initial-load failure without token A rows', async () => {
+    const loadWeek = vi.fn()
+      .mockResolvedValueOnce(currentLessons)
+      .mockRejectedValueOnce(new PublicScheduleLoadError('Не удалось загрузить расписание'));
+    await renderView(loadWeek);
+
+    await renderReplacementToken(loadWeek);
+
+    expect(container.textContent).not.toContain('Катя 1');
+    expect(container.textContent).toContain('Не удалось загрузить расписание');
+    expect(container.textContent).not.toContain('Не удалось обновить');
+    expect(container.querySelector('.public-retry-button')).not.toBeNull();
+  });
+
+  it('leaves token A unavailable state behind when token B starts loading', async () => {
+    const newTokenLoad = deferred<PublicLesson[]>();
+    const loadWeek = vi.fn()
+      .mockRejectedValueOnce(new PublicScheduleUnavailableError('unavailable'))
+      .mockReturnValueOnce(newTokenLoad.promise);
+    await renderView(loadWeek);
+    expect(container.textContent).toContain('Ссылка больше не действует');
+
+    await renderReplacementToken(loadWeek);
+
+    expect(container.textContent).toContain('Загрузка расписания');
+    expect(container.textContent).not.toContain('Ссылка больше не действует');
+
+    await act(async () => {
+      newTokenLoad.resolve(replacementTokenLessons);
+      await newTokenLoad.promise;
+    });
   });
 
   it("does not let an old week's deferred response replace the selected week's rows", async () => {
