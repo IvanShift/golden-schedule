@@ -71,7 +71,7 @@ export function PublicScheduleView({
   now = () => new Date(),
   loadWeek = loadPublicScheduleWeek,
 }: PublicScheduleViewProps) {
-  const [currentWeekStart] = useState(() => startOfWeek(toLocalIsoDate(now())));
+  const [currentWeekStart, setCurrentWeekStart] = useState(() => startOfWeek(toLocalIsoDate(now())));
   const [weekStart, setWeekStart] = useState(currentWeekStart);
   const [lessons, setLessons] = useState<PublicLesson[]>([]);
   const [isInitialLoading, setIsInitialLoading] = useState(Boolean(token));
@@ -81,6 +81,7 @@ export function PublicScheduleView({
   const [retryNumber, setRetryNumber] = useState(0);
   const [stateToken, setStateToken] = useState(token);
   const activeTokenRef = useRef(token);
+  const currentWeekStartRef = useRef(currentWeekStart);
   const hasSuccessfulDataRef = useRef(false);
   const requestGenerationRef = useRef(0);
   const unavailableTokenRef = useRef<string | null>(null);
@@ -124,6 +125,20 @@ export function PublicScheduleView({
       if (unavailableTokenRef.current === activeToken) {
         return;
       }
+
+      // The page may stay open across midnight, so the calendar week is re-read
+      // before every request. Asking for a past week is rejected by the server
+      // with the same error a revoked link produces.
+      const calendarWeekStart = startOfWeek(toLocalIsoDate(now()));
+      if (calendarWeekStart !== currentWeekStartRef.current) {
+        currentWeekStartRef.current = calendarWeekStart;
+        setCurrentWeekStart(calendarWeekStart);
+      }
+      if (weekStart < calendarWeekStart) {
+        setWeekStart(calendarWeekStart);
+        return;
+      }
+
       const generation = ++requestGenerationRef.current;
       const isInitialRequest = !hasSuccessfulDataRef.current;
       if (isInitialRequest) {

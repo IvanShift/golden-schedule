@@ -319,4 +319,26 @@ describe('public schedule refresh lifecycle', () => {
     expect(container.textContent).toContain('Миша 1');
     expect(container.textContent).not.toContain('Катя 1');
   });
+
+  it('follows the calendar into the next week while the page stays open', async () => {
+    let movingDate = new Date('2026-08-23T23:59:50');
+    const movingNow = () => movingDate;
+    const loadWeek = vi.fn().mockResolvedValue(currentLessons);
+
+    await act(async () => {
+      root?.render(<PublicScheduleView token={token} now={movingNow} loadWeek={loadWeek} />);
+    });
+    expect(loadWeek).toHaveBeenLastCalledWith(token, currentWeekStart);
+
+    movingDate = new Date('2026-08-24T00:00:05');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(refreshMs);
+    });
+
+    expect(loadWeek).toHaveBeenLastCalledWith(token, nextWeekStart);
+    expect(container.textContent).not.toContain('Ссылка больше не действует');
+    expect(
+      container.querySelector<HTMLButtonElement>('[title="Предыдущая неделя"]')?.disabled,
+    ).toBe(true);
+  });
 });
