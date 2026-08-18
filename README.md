@@ -48,6 +48,35 @@ from public.lessons
 where lesson_date + lesson_time + make_interval(mins => duration_minutes) > lesson_date + time '21:00';
 ```
 
+## Публичная ссылка на расписание
+
+Перед развёртыванием этой функции выполни полный актуальный `supabase/schema.sql` в Supabase SQL Editor. Разворачивай фронтенд только после того, как в проекте существуют все три RPC-функции.
+
+1. Войди как редактор, открой «Поделиться расписанием» и скопируй ссылку.
+2. Проверь ссылку в приватном окне браузера.
+3. Один раз обнови ссылку и убедись, что старая показывает «Ссылка больше не действует».
+4. Никогда не вставляй токен ссылки в логи, задачи или скриншоты, предназначенные для публичного доступа.
+
+После первого открытия диалога редактором выполни read-only проверки:
+
+```sql
+select proname, proacl
+from pg_proc
+where pronamespace = 'public'::regnamespace
+  and proname in (
+    'get_public_schedule_week',
+    'get_or_create_public_schedule_share',
+    'rotate_public_schedule_share'
+  )
+order by proname;
+
+select count(*) as active_links
+from public.schedule_shares
+where revoked_at is null;
+```
+
+Ожидаемый результат: перечислены все три функции, а `active_links = 1`.
+
 ## Авторизация
 
 1. В Supabase открой Authentication -> Users.
