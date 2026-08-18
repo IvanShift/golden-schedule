@@ -38,6 +38,10 @@ export function buildPublicScheduleUrl(
   location: Pick<Location, 'origin' | 'pathname'> = window.location,
 ) {
   const pathnameParts = location.pathname.split('/').filter(Boolean);
+  // A visitor may be on .../index.html; the link must point at the directory.
+  if (pathnameParts.length && /.html?$/i.test(pathnameParts[pathnameParts.length - 1])) {
+    pathnameParts.pop();
+  }
   const pathname = pathnameParts.length ? `/${pathnameParts.join('/')}/` : '/';
   return `${location.origin.replace(/\/$/, '')}${pathname}#/schedule/${token}`;
 }

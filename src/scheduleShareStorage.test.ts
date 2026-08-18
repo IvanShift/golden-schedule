@@ -69,4 +69,16 @@ describe('schedule share storage', () => {
       pathname: '/app/',
     })).toBe(`https://schedule.example/app/#/schedule/${token}`);
   });
+
+  it('drops a document file name so the copied link stays openable', () => {
+    expect(buildPublicScheduleUrl(token, {
+      origin: 'https://schedule.example',
+      pathname: '/app/index.html',
+    })).toBe(`https://schedule.example/app/#/schedule/${token}`);
+
+    expect(buildPublicScheduleUrl(token, {
+      origin: 'https://schedule.example',
+      pathname: '/index.html',
+    })).toBe(`https://schedule.example/#/schedule/${token}`);
+  });
 });
