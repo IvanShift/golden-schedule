@@ -88,4 +88,14 @@ describe('public schedule SQL contract', () => {
     expect(schema).toMatch(/revoke select, insert, update, delete on public\.user_roles from anon;/);
     expect(schema).toMatch(/revoke all on public\.schedule_shares from anon, authenticated;/);
   });
+
+  it('reports an out-of-range week separately from a dead link', () => {
+    const publicFunction = functionDefinition('get_public_schedule_week');
+    const tokenRejectionIndex = publicFunction.indexOf("message = 'public_schedule_unavailable'");
+    const weekRejectionIndex = publicFunction.indexOf("message = 'public_schedule_week_out_of_range'");
+
+    expect(tokenRejectionIndex).toBeGreaterThanOrEqual(0);
+    expect(weekRejectionIndex).toBeGreaterThan(tokenRejectionIndex);
+    expect(publicFunction.indexOf('p_week_start is null')).toBeGreaterThan(tokenRejectionIndex);
+  });
 });

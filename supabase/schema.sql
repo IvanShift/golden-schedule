@@ -226,11 +226,17 @@ begin
       from public.schedule_shares
       where token = p_token and revoked_at is null
     )
-    or p_week_start is null
+  then
+    raise exception using errcode = 'P0001', message = 'public_schedule_unavailable';
+  end if;
+
+  -- Checked after the token so an unknown link never reveals week validity, and
+  -- reported separately so a stale week is not mistaken for a revoked link.
+  if p_week_start is null
     or extract(isodow from p_week_start) <> 1
     or p_week_start < date_trunc('week', current_date)::date
   then
-    raise exception using errcode = 'P0001', message = 'public_schedule_unavailable';
+    raise exception using errcode = 'P0001', message = 'public_schedule_week_out_of_range';
   end if;
 
   return query

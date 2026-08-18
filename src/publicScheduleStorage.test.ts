@@ -78,4 +78,16 @@ describe('public schedule storage', () => {
     expect((error as Error).message).toBe('Не удалось загрузить расписание');
     expect((error as Error).message).not.toContain('raw transport secret');
   });
+
+  it('keeps an out-of-range week recoverable instead of reporting a dead link', async () => {
+    supabaseMocks.rpc.mockResolvedValue({
+      data: null,
+      error: { message: 'public_schedule_week_out_of_range' },
+    });
+
+    const error = await loadPublicScheduleWeek(token, weekStart).catch((caughtError: unknown) => caughtError);
+
+    expect(error).toBeInstanceOf(PublicScheduleLoadError);
+    expect(error).not.toBeInstanceOf(PublicScheduleUnavailableError);
+  });
 });
