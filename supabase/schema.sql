@@ -423,6 +423,7 @@ revoke execute on function public.current_user_access_level() from anon;
 revoke usage on schema public from anon;
 
 grant usage on schema public to authenticated;
+grant usage on schema public to anon;
 grant select, insert, update, delete on public.lessons to authenticated;
 grant select, insert, update, delete on public.students to authenticated;
 grant select on public.user_roles to authenticated;
