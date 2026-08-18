@@ -108,6 +108,20 @@ create table if not exists public.user_roles (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.schedule_shares (
+  token uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  created_by uuid not null references auth.users(id),
+  revoked_at timestamptz
+);
+
+create unique index if not exists schedule_shares_one_active
+on public.schedule_shares ((true))
+where revoked_at is null;
+
+alter table public.schedule_shares enable row level security;
+revoke all on public.schedule_shares from anon, authenticated;
+
 create or replace function public.current_user_access_level()
 returns text
 language sql
@@ -130,6 +144,106 @@ as $$
       else 'editor'
     end
   );
+$$;
+
+create or replace function public.get_or_create_public_schedule_share()
+returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  active_token uuid;
+begin
+  if auth.uid() is null or public.current_user_access_level() <> 'editor' then
+    raise exception using errcode = '42501', message = 'share_management_forbidden';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('public.schedule_shares.active', 0));
+
+  select token into active_token
+  from public.schedule_shares
+  where revoked_at is null
+  limit 1;
+
+  if active_token is null then
+    insert into public.schedule_shares (created_by)
+    values (auth.uid())
+    returning token into active_token;
+  end if;
+
+  return active_token;
+end;
+$$;
+
+create or replace function public.rotate_public_schedule_share()
+returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  next_token uuid;
+begin
+  if auth.uid() is null or public.current_user_access_level() <> 'editor' then
+    raise exception using errcode = '42501', message = 'share_management_forbidden';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('public.schedule_shares.active', 0));
+
+  update public.schedule_shares
+  set revoked_at = now()
+  where revoked_at is null;
+
+  insert into public.schedule_shares (created_by)
+  values (auth.uid())
+  returning token into next_token;
+
+  return next_token;
+end;
+$$;
+
+create or replace function public.get_public_schedule_week(
+  p_token uuid,
+  p_week_start date
+)
+returns table (
+  student_label text,
+  subject text,
+  lesson_date date,
+  lesson_time time,
+  duration_minutes smallint
+)
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if p_token is null
+    or not exists (
+      select 1
+      from public.schedule_shares
+      where token = p_token and revoked_at is null
+    )
+    or p_week_start is null
+    or extract(isodow from p_week_start) <> 1
+    or p_week_start < date_trunc('week', current_date)::date
+  then
+    raise exception using errcode = 'P0001', message = 'public_schedule_unavailable';
+  end if;
+
+  return query
+  select
+    lesson.student as student_label,
+    lesson.subject,
+    lesson.lesson_date,
+    lesson.lesson_time,
+    lesson.duration_minutes
+  from public.lessons as lesson
+  where lesson.lesson_date between p_week_start and p_week_start + 6
+  order by lesson.lesson_date, lesson.lesson_time;
+end;
 $$;
 
 insert into public.students (first_name, last_name, subject)
@@ -313,6 +427,13 @@ grant select, insert, update, delete on public.lessons to authenticated;
 grant select, insert, update, delete on public.students to authenticated;
 grant select on public.user_roles to authenticated;
 grant execute on function public.current_user_access_level() to authenticated;
+revoke execute on function public.get_or_create_public_schedule_share() from public;
+revoke execute on function public.rotate_public_schedule_share() from public;
+revoke execute on function public.get_public_schedule_week(uuid, date) from public;
+
+grant execute on function public.get_or_create_public_schedule_share() to authenticated;
+grant execute on function public.rotate_public_schedule_share() to authenticated;
+grant execute on function public.get_public_schedule_week(uuid, date) to anon, authenticated;
 
 insert into public.user_roles (user_id, email, access_level)
 select auth_users.id, auth_users.email, 'readonly'
