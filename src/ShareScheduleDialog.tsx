@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { Copy, RefreshCw, X } from 'lucide-react';
 import {
@@ -21,67 +21,198 @@ export function ShareScheduleDialog({ onClose }: ShareScheduleDialogProps) {
   const [link, setLink] = useState('');
   const [status, setStatus] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isCopying, setIsCopying] = useState(false);
   const [isRotating, setIsRotating] = useState(false);
+  const dialogRef = useRef<HTMLElement>(null);
+  const linkInputRef = useRef<HTMLInputElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const isMountedRef = useRef(false);
+  const isBusyRef = useRef(true);
+  const isCloseBlockedRef = useRef(false);
+  const operationGeneration = useRef(0);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const isBusy = isLoading || isCopying || isRotating;
+  const isCloseBlocked = isCopying || isRotating;
+  isBusyRef.current = isBusy;
+  isCloseBlockedRef.current = isCloseBlocked;
+
+  function isCurrentOperation(generation: number) {
+    return isMountedRef.current && generation === operationGeneration.current;
+  }
+
+  function requestClose() {
+    if (!isCloseBlockedRef.current) {
+      onCloseRef.current();
+    }
+  }
 
   useEffect(() => {
-    let isMounted = true;
+    isMountedRef.current = true;
+    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    linkInputRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        requestClose();
+        return;
+      }
+
+      if (event.key !== 'Tab' || !dialogRef.current) {
+        return;
+      }
+
+      const focusableElements = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'input:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.tabIndex >= 0);
+
+      if (!focusableElements.length) {
+        event.preventDefault();
+        return;
+      }
+
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+      const activeElement = document.activeElement;
+
+      if (event.shiftKey && (activeElement === firstElement || !dialogRef.current.contains(activeElement))) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (!event.shiftKey && (activeElement === lastElement || !dialogRef.current.contains(activeElement))) {
+        event.preventDefault();
+        firstElement.focus();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown, true);
+
+    return () => {
+      isMountedRef.current = false;
+      operationGeneration.current += 1;
+      document.removeEventListener('keydown', handleKeyDown, true);
+      const opener = openerRef.current;
+      if (opener?.isConnected) {
+        opener.focus();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const generation = operationGeneration.current + 1;
+    operationGeneration.current = generation;
 
     getOrCreatePublicScheduleToken()
       .then((token) => {
-        if (isMounted) {
+        if (isCurrentOperation(generation)) {
           setLink(buildPublicScheduleUrl(token));
         }
       })
       .catch(() => {
-        if (isMounted) {
+        if (isCurrentOperation(generation)) {
           setStatus(GET_SHARE_ERROR);
         }
       })
       .finally(() => {
-        if (isMounted) {
+        if (isCurrentOperation(generation)) {
+          isBusyRef.current = false;
           setIsLoading(false);
         }
       });
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
 
   async function copyLink(linkToCopy: string) {
+    if (isBusyRef.current || !linkToCopy) {
+      return;
+    }
+
+    const generation = operationGeneration.current + 1;
+    operationGeneration.current = generation;
+    isBusyRef.current = true;
+    isCloseBlockedRef.current = true;
+    setIsCopying(true);
+    setStatus('');
+
     try {
       await navigator.clipboard.writeText(linkToCopy);
-      setStatus(COPY_SUCCESS);
+      if (isCurrentOperation(generation)) {
+        setStatus(COPY_SUCCESS);
+      }
     } catch {
-      setStatus(COPY_MANUALLY);
+      if (isCurrentOperation(generation)) {
+        setStatus(COPY_MANUALLY);
+      }
+    } finally {
+      if (isCurrentOperation(generation)) {
+        isBusyRef.current = false;
+        isCloseBlockedRef.current = false;
+        setIsCopying(false);
+      }
     }
   }
 
   async function rotateLink() {
+    if (isBusyRef.current || !link) {
+      return;
+    }
+
     if (!window.confirm(ROTATE_CONFIRMATION)) {
       return;
     }
 
+    const generation = operationGeneration.current + 1;
+    operationGeneration.current = generation;
+    isBusyRef.current = true;
+    isCloseBlockedRef.current = true;
     setIsRotating(true);
     setStatus('');
 
+    let token: string;
     try {
-      const token = await rotatePublicScheduleToken();
-      const nextLink = buildPublicScheduleUrl(token);
-      flushSync(() => setLink(nextLink));
-      await copyLink(nextLink);
+      token = await rotatePublicScheduleToken();
     } catch {
-      setStatus(ROTATE_SHARE_ERROR);
+      if (isCurrentOperation(generation)) {
+        setStatus(ROTATE_SHARE_ERROR);
+        isBusyRef.current = false;
+        isCloseBlockedRef.current = false;
+        setIsRotating(false);
+      }
+      return;
+    }
+
+    if (!isCurrentOperation(generation)) {
+      return;
+    }
+
+    const nextLink = buildPublicScheduleUrl(token);
+    flushSync(() => setLink(nextLink));
+
+    try {
+      await navigator.clipboard.writeText(nextLink);
+      if (isCurrentOperation(generation)) {
+        setStatus(COPY_SUCCESS);
+      }
+    } catch {
+      if (isCurrentOperation(generation)) {
+        setStatus(COPY_MANUALLY);
+      }
     } finally {
-      setIsRotating(false);
+      if (isCurrentOperation(generation)) {
+        isBusyRef.current = false;
+        isCloseBlockedRef.current = false;
+        setIsRotating(false);
+      }
     }
   }
 
-  const isBusy = isLoading || isRotating;
-
   return createPortal(
-    <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={requestClose}>
       <section
+        ref={dialogRef}
         className="lesson-modal share-schedule-modal"
         role="dialog"
         aria-modal="true"
@@ -96,7 +227,8 @@ export function ShareScheduleDialog({ onClose }: ShareScheduleDialogProps) {
           <button
             type="button"
             className="icon-button share-schedule-close"
-            onClick={onClose}
+            onClick={requestClose}
+            disabled={isCloseBlocked}
             title="Закрыть"
           >
             <X size={18} />
@@ -106,6 +238,7 @@ export function ShareScheduleDialog({ onClose }: ShareScheduleDialogProps) {
         <label className="share-schedule-field">
           Ссылка на расписание
           <input
+            ref={linkInputRef}
             className="share-schedule-link"
             value={link}
             readOnly

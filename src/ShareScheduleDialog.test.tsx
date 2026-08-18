@@ -19,6 +19,16 @@ const rotatedToken = '8badf00d-1234-4abc-8def-123456789abc';
 const activeLink = `https://schedule.example/app/#/schedule/${activeToken}`;
 const rotatedLink = `https://schedule.example/app/#/schedule/${rotatedToken}`;
 
+function deferred<Value>() {
+  let resolve!: (value: Value | PromiseLike<Value>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<Value>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
 describe('share schedule dialog', () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -95,6 +105,67 @@ describe('share schedule dialog', () => {
     expect(document.body.textContent).toContain('Скопируйте ссылку вручную');
   });
 
+  it('blocks rotation while an earlier clipboard write is pending', async () => {
+    const pendingCopy = deferred<void>();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    writeText.mockReturnValueOnce(pendingCopy.promise);
+    await renderDialog();
+
+    await act(async () => {
+      findButton('Копировать ссылку')?.click();
+      await Promise.resolve();
+    });
+
+    const copyButton = findButton('Копировать ссылку');
+    const rotateButton = findButton('Обновить ссылку');
+    expect(copyButton?.disabled).toBe(true);
+    expect(rotateButton?.disabled).toBe(true);
+
+    await act(async () => {
+      rotateButton?.click();
+    });
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect(storageMocks.rotatePublicScheduleToken).not.toHaveBeenCalled();
+
+    await act(async () => {
+      pendingCopy.resolve();
+      await pendingCopy.promise;
+    });
+
+    expect(document.body.textContent).toContain('Ссылка скопирована');
+  });
+
+  it('blocks user close and ignores a deferred clipboard completion after forced unmount', async () => {
+    const pendingCopy = deferred<void>();
+    writeText.mockReturnValueOnce(pendingCopy.promise);
+    onClose = vi.fn(() => root.render(null));
+    await renderDialog();
+
+    await act(async () => {
+      findButton('Копировать ссылку')?.click();
+      await Promise.resolve();
+    });
+
+    const closeButton = document.body.querySelector<HTMLButtonElement>('.share-schedule-close');
+    expect(closeButton?.disabled).toBe(true);
+    await act(async () => {
+      closeButton?.click();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => {
+      root.render(null);
+    });
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+
+    await act(async () => {
+      pendingCopy.reject(new Error('clipboard denied after close'));
+      await pendingCopy.promise.catch(() => undefined);
+    });
+
+    expect(document.body.querySelector('.share-schedule-status')).toBeNull();
+  });
+
   it('does not rotate when confirmation is declined', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     await renderDialog();
@@ -125,6 +196,83 @@ describe('share schedule dialog', () => {
     expect(storageMocks.rotatePublicScheduleToken).toHaveBeenCalledOnce();
     expect(getLinkInput()?.value).toBe(rotatedLink);
     expect(writeText).toHaveBeenCalledWith(rotatedLink);
+  });
+
+  it('cancels a deferred rotation after forced unmount and blocks user close while it is pending', async () => {
+    const pendingRotation = deferred<string>();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    storageMocks.rotatePublicScheduleToken.mockReturnValueOnce(pendingRotation.promise);
+    await renderDialog();
+
+    await act(async () => {
+      findButton('Обновить ссылку')?.click();
+      await Promise.resolve();
+    });
+
+    const closeButton = document.body.querySelector<HTMLButtonElement>('.share-schedule-close');
+    expect(closeButton?.disabled).toBe(true);
+
+    await act(async () => {
+      closeButton?.click();
+      document.body.querySelector<HTMLElement>('.modal-backdrop')?.dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true }),
+      );
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => {
+      root.render(null);
+    });
+    await act(async () => {
+      pendingRotation.resolve(rotatedToken);
+      await pendingRotation.promise;
+    });
+
+    expect(writeText).not.toHaveBeenCalled();
+    expect(document.body.querySelector('.share-schedule-status')).toBeNull();
+  });
+
+  it('focuses the link and traps forward and backward tab navigation inside the dialog', async () => {
+    const outsideButton = document.createElement('button');
+    document.body.prepend(outsideButton);
+    outsideButton.focus();
+    await renderDialog();
+
+    const linkInput = getLinkInput();
+    const closeButton = document.body.querySelector<HTMLButtonElement>('.share-schedule-close');
+    const rotateButton = findButton('Обновить ссылку');
+    expect(document.activeElement).toBe(linkInput);
+
+    rotateButton?.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(closeButton);
+
+    closeButton?.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
+    expect(document.activeElement).toBe(rotateButton);
+
+    outsideButton.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(closeButton);
+    outsideButton.remove();
+  });
+
+  it('closes on Escape when idle and restores focus to the opener', async () => {
+    const opener = document.createElement('button');
+    document.body.prepend(opener);
+    opener.focus();
+    onClose = vi.fn(() => root.render(null));
+    await renderDialog();
+
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
   });
 
   it('shows only the safe get/create failure message', async () => {

@@ -71,6 +71,14 @@ import type { AccessLevel } from './accessControl';
 
 const token = '123e4567-e89b-42d3-a456-426614174000';
 
+function deferred<Value>() {
+  let resolve!: (value: Value | PromiseLike<Value>) => void;
+  const promise = new Promise<Value>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
+  return { promise, resolve };
+}
+
 class TestResizeObserver implements ResizeObserver {
   observe() {}
   unobserve() {}
@@ -81,6 +89,7 @@ describe('public schedule sharing access', () => {
   let container: HTMLDivElement;
   let root: Root;
   let authStateChange: ((_event: string, session: { user: { id: string } } | null) => void) | undefined;
+  let writeText: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -106,9 +115,10 @@ describe('public schedule sharing access', () => {
     shareMocks.getOrCreatePublicScheduleToken.mockReset().mockResolvedValue(token);
     shareMocks.rotatePublicScheduleToken.mockReset().mockResolvedValue(token);
     shareMocks.buildPublicScheduleUrl.mockClear();
+    writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
-      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+      value: { writeText },
     });
     container = document.createElement('div');
     document.body.append(container);
@@ -178,6 +188,41 @@ describe('public schedule sharing access', () => {
 
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
     expect(getShareButton()).toBeNull();
+  });
+
+  it('cancels a pending rotation when editor access is lost', async () => {
+    const pendingRotation = deferred<string>();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    shareMocks.rotatePublicScheduleToken.mockReturnValueOnce(pendingRotation.promise);
+    accessMocks.loadCurrentAccessLevel
+      .mockResolvedValueOnce('editor')
+      .mockResolvedValueOnce('readonly');
+    await act(async () => {
+      root.render(<App />);
+    });
+    await openShareDialog();
+
+    const rotateButton = Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(
+      (button) => button.textContent?.trim() === 'Обновить ссылку',
+    );
+    await act(async () => {
+      rotateButton?.click();
+      await Promise.resolve();
+    });
+    expect(shareMocks.rotatePublicScheduleToken).toHaveBeenCalledOnce();
+
+    await act(async () => {
+      authStateChange?.('SIGNED_IN', { user: { id: 'readonly-user' } });
+    });
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+
+    await act(async () => {
+      pendingRotation.resolve(token);
+      await pendingRotation.promise;
+    });
+
+    expect(writeText).not.toHaveBeenCalled();
+    expect(document.body.querySelector('.share-schedule-status')).toBeNull();
   });
 
   it('closes an open share dialog when the session ends', async () => {
