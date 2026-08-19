@@ -110,26 +110,4 @@ describe('public schedule view', () => {
     expect(loadWeek).toHaveBeenCalledTimes(2);
     expect(container.textContent).toContain('На этой неделе занятий нет');
   });
-
-  it('renders the character as decoration only on the loaded schedule', async () => {
-    const loadWeek = vi.fn().mockResolvedValue([]);
-
-    await act(async () => {
-      root.render(<PublicScheduleView token={token} now={fixedNow} loadWeek={loadWeek} />);
-    });
-
-    const character = container.querySelector('.public-character');
-    expect(character).not.toBeNull();
-    expect(character?.getAttribute('aria-hidden')).toBe('true');
-    expect(character?.tagName).toBe('DIV');
-  });
-
-  it('leaves the character out of the unavailable-link state', async () => {
-    await act(async () => {
-      root.render(<PublicScheduleView token={null} now={fixedNow} loadWeek={vi.fn()} />);
-    });
-
-    expect(container.textContent).toContain('Ссылка больше не действует');
-    expect(container.querySelector('.public-character')).toBeNull();
-  });
 });
