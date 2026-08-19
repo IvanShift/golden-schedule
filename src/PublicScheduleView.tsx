@@ -329,6 +329,7 @@ export function PublicScheduleView({
           })}
         </section>
       </section>
+      <div className="public-character" aria-hidden="true" />
     </main>
   );
 }
