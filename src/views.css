@@ -48,6 +48,50 @@
   justify-self: start;
 }
 
+/* A lesson on its way to another time */
+
+.move-banner {
+  position: sticky;
+  top: 8px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  border: 2px solid var(--border-accent);
+  border-radius: 8px;
+  background: var(--surface-panel-strong);
+  color: var(--text-secondary);
+  padding: 10px 14px;
+  font-weight: 700;
+}
+
+.move-banner strong {
+  color: var(--text-heading);
+}
+
+.lesson-card.is-moving {
+  outline: 3px dashed var(--border-accent);
+  outline-offset: -3px;
+  opacity: 0.65;
+}
+
+/* It covers a corner of the card, so the texts keep their places whether or not there are marks. */
+.lesson-card[data-lesson-id] .lesson-mark {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border-accent);
+  border-radius: 50%;
+  background: var(--surface-panel-strong);
+  color: var(--text-heading);
+}
+
 /* Week in rows */
 
 .week-rows {
@@ -163,6 +207,16 @@
   line-height: 1.25;
 }
 
+/* The lower corner belongs to the end time here. */
+.week-row-lesson[data-lesson-id] .lesson-mark {
+  top: 8px;
+  bottom: auto;
+}
+
+.week-row-lesson:has(.lesson-mark) strong {
+  padding-right: 20px;
+}
+
 .week-row-lesson[role='button'] {
   cursor: pointer;
 }
@@ -170,6 +224,8 @@
 .week-row-lesson:focus-visible,
 .timeline-lesson:focus-visible,
 .timeline-window:focus-visible,
+.timeline-target button:focus-visible,
+.lesson-marks button:focus-visible,
 .day-strip button:focus-visible {
   outline: 3px solid var(--border-accent);
   outline-offset: 1px;
@@ -325,6 +381,47 @@
   margin-left: auto;
 }
 
+.timeline-entry {
+  display: grid;
+  gap: 6px;
+}
+
+.lesson-marks,
+.timeline-target {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lesson-marks button,
+.timeline-target button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-control);
+  color: var(--text-heading);
+  padding: 0 14px;
+  font-weight: 800;
+}
+
+.timeline-target button {
+  border: 2px dashed var(--border-accent);
+}
+
+.lesson-marks button:hover,
+.timeline-target button:hover {
+  background: var(--surface-control-hover);
+}
+
+.lesson-marks button[aria-pressed='true'] {
+  border-color: var(--accent-muted);
+  background: var(--accent-background);
+  color: var(--text-on-accent);
+}
+
 .timeline-now {
   display: flex;
   align-items: center;
@@ -391,6 +488,31 @@
 
 .cabinet-list dd span {
   white-space: nowrap;
+}
+
+.payment-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payment-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.payment-list li > span {
+  display: grid;
+  min-width: 0;
+}
+
+.payment-list strong {
+  color: var(--text-heading);
+  overflow-wrap: anywhere;
 }
 
 .month-total {
@@ -469,6 +591,28 @@
   /* The plus sign says the same, and the words would not fit in one line. */
   .timeline-window span:last-child {
     display: none;
+  }
+
+  /* At the bottom it would cover the end of a name, and here only the subject, which the colour tells too. */
+  .lesson-card[data-lesson-id] .lesson-mark {
+    top: 6px;
+    right: 2px;
+    bottom: auto;
+    width: 18px;
+    height: 18px;
+  }
+
+  .lesson-card .lesson-mark svg {
+    width: 12px;
+  }
+
+  /* Next to a long name the state would leave no room for it. */
+  .lesson-card.timeline-lesson {
+    grid-template-columns: 5em minmax(0, 1fr);
+  }
+
+  .lesson-card.timeline-lesson .timeline-state {
+    grid-column: 2;
   }
 
   .calendar-toolbar .choice-fieldset {

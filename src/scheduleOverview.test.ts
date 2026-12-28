@@ -3,23 +3,22 @@ import {
   describeFreeDays,
   describeLessonStart,
   findFreeWindows,
+  getWindowStarts,
   findNextLesson,
   findPreviousLesson,
   getLessonState,
   summarizeLessons,
 } from './scheduleOverview';
+import { createEmptyLesson } from './lessons';
 import type { Lesson } from './types';
 
 function lesson(overrides: Partial<Lesson>): Lesson {
   return {
+    ...createEmptyLesson('2026-08-10', '10:00'),
     id: `${overrides.date ?? '2026-08-10'}-${overrides.time ?? '10:00'}`,
     student: 'Маша',
     subject: 'english',
-    date: '2026-08-10',
-    time: '10:00',
-    durationMinutes: 60,
     basePriceKopecks: 120_000,
-    note: '',
     ...overrides,
   };
 }
@@ -108,6 +107,15 @@ describe('schedule overview', () => {
     ]);
     expect(findFreeWindows([], 20 * 60 + 5)).toEqual([]);
     expect(findFreeWindows([], 7 * 60)).toEqual([{ from: '09:00', to: '21:00' }]);
+  });
+
+  it.each([
+    [{ from: '09:00', to: '11:00' }, 60, ['09:00', '09:30', '10:00']],
+    [{ from: '10:20', to: '12:10' }, 60, ['10:20', '10:30', '11:00']],
+    [{ from: '09:00', to: '10:30' }, 90, ['09:00']],
+    [{ from: '09:00', to: '10:00' }, 90, []],
+  ])('lists where a lesson can start in %o when it takes %i minutes', (window, durationMinutes, starts) => {
+    expect(getWindowStarts(window, durationMinutes)).toEqual(starts);
   });
 
   it('describes the free time of the days that are left', () => {

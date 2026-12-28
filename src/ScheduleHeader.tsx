@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Download, LogOut, Palette, Share2, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, LogOut, Palette, Share2, Users, Wallet } from 'lucide-react';
 import { BrandName } from './BrandName';
 import type { Theme } from './theme';
 import { ThemeToggle } from './ThemeToggle';
@@ -12,6 +12,7 @@ export type ScheduleHeaderProps = {
   onToggleTheme: () => void;
   onChooseTheme: () => void;
   onTogglePrices: () => void;
+  onShowIncome: () => void;
   onManageStudents: () => void;
   onLogOut: () => void;
   onPreviousWeek: () => void;
@@ -28,6 +29,7 @@ export function ScheduleHeader({
   onToggleTheme,
   onChooseTheme,
   onTogglePrices,
+  onShowIncome,
   onManageStudents,
   onLogOut,
   onPreviousWeek,
@@ -66,6 +68,9 @@ export function ScheduleHeader({
           aria-pressed={showPrices}
         >
           <MoraIcon />
+        </button>
+        <button type="button" className="icon-button" onClick={onShowIncome} title="Доход и Excel">
+          <Wallet size={18} />
         </button>
         <button type="button" className="icon-button" onClick={onManageStudents} title="Адепты">
           <Users size={18} />

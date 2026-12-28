@@ -4,6 +4,7 @@ import {
   getStudentBasePriceKopecks,
   synchronizeUpcomingLessonPrice,
 } from './lessonPriceSync';
+import { createEmptyLesson } from './lessons';
 import type { Lesson, Student } from './types';
 
 const maryam: Student = {
@@ -16,14 +17,11 @@ const maryam: Student = {
 
 function lesson(overrides: Partial<Lesson> = {}): Lesson {
   return {
+    ...createEmptyLesson('2026-08-11', '12:00'),
     id: 'lesson-1',
     student: 'Марьям',
     subject: 'english',
-    date: '2026-08-11',
-    time: '12:00',
-    durationMinutes: 60,
     basePriceKopecks: 32_500,
-    note: '',
     ...overrides,
   };
 }
@@ -67,10 +65,15 @@ describe('future lesson price synchronization', () => {
     ];
 
     expect(collectFutureLessonPriceUpdates(lessons, [maryam], now)).toEqual([
-      expect.objectContaining({ id: 'stale', basePriceKopecks: 35_000 }),
-      expect.objectContaining({ id: 'zero', basePriceKopecks: 35_000 }),
+      { id: 'stale', basePriceKopecks: 35_000 },
+      { id: 'zero', basePriceKopecks: 35_000 },
     ]);
     expect(synchronizeUpcomingLessonPrice(lessons[0], [maryam], now)).toBe(lessons[0]);
+  });
+
+  it('keeps the price of a lesson that is already paid', () => {
+    const paid = lesson({ time: '13:00', isPaid: true });
+    expect(collectFutureLessonPriceUpdates([paid], [maryam], now)).toEqual([]);
   });
 
   it('preserves a future lesson when no student matches', () => {

@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { addWeeks, getTodayIso, getWeekDays, startOfWeek } from './calendarDates';
 import { BackupDialog } from './BackupDialog';
 import { CHARACTER_ARTWORK } from './characterArtwork';
+import { IncomeDialog } from './IncomeDialog';
 import { LessonEditor } from './LessonEditor';
 import { createEmptyLesson } from './lessons';
 import { LoginScreen, SessionCheckScreen } from './LoginScreen';
+import { MoveBanner } from './MoveBanner';
 import { ScheduleHeader } from './ScheduleHeader';
 import { persistView, readStoredView, SCHEDULE_VIEWS } from './scheduleView';
 import { ScheduleViews } from './ScheduleViews';
@@ -13,7 +15,7 @@ import { ShareScheduleDialog } from './ShareScheduleDialog';
 import { StudentManager } from './StudentManager';
 import { applyTheme, DEFAULT_THEME, getDayTheme, getNextTheme, persistTheme, readStoredTheme, type Theme } from './theme';
 import { ThemeDialog } from './ThemeDialog';
-import type { DraftLesson } from './types';
+import type { DraftLesson, Lesson } from './types';
 import { useAuth } from './useAuth';
 import { useScheduleData, type ScheduleData } from './useScheduleData';
 import { WeekSummary } from './WeekSummary';
@@ -77,15 +79,36 @@ function ScheduleWorkspace({ schedule, theme, onChangeTheme, onLogOut }: Schedul
   const [selectedDay, setSelectedDay] = useState(getTodayIso);
   const [showPrices, setShowPrices] = useState(false);
   const [draft, setDraft] = useState<DraftLesson | null>(null);
+  const [movingLessonId, setMovingLessonId] = useState<string | null>(null);
   const [isStudentManagerOpen, setIsStudentManagerOpen] = useState(false);
+  const [isIncomeOpen, setIsIncomeOpen] = useState(false);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [isBackupDialogOpen, setIsBackupDialogOpen] = useState(false);
   const [isThemeDialogOpen, setIsThemeDialogOpen] = useState(false);
   const weekDays = useMemo(() => getWeekDays(startOfWeek(selectedDay)), [selectedDay]);
   const { isEditor, isSaving, lessons, statusMessage, students } = schedule;
+  const movingLesson = isEditor ? lessons.find(({ id }) => id === movingLessonId) : undefined;
+  const isBusy = schedule.isLoading || isSaving;
   const character = CHARACTER_ARTWORK[theme];
 
   useEffect(() => persistView(view), [view]);
+
+  function chooseTime(date: string, time: string) {
+    if (!movingLesson) {
+      setDraft(createEmptyLesson(date, time));
+    } else if (schedule.moveLesson(movingLesson, date, time)) {
+      setMovingLessonId(null);
+    }
+  }
+
+  function chooseLesson(lesson: Lesson) {
+    if (movingLesson) {
+      // Its time is taken, and moving there explains that.
+      chooseTime(lesson.date, lesson.time);
+    } else {
+      setDraft(lesson);
+    }
+  }
 
   return (
     <WorkspaceFrame
@@ -106,6 +129,7 @@ function ScheduleWorkspace({ schedule, theme, onChangeTheme, onLogOut }: Schedul
               onChooseTheme={() => setIsThemeDialogOpen(true)}
               onToggleTheme={() => onChangeTheme(getNextTheme(theme))}
               onTogglePrices={() => setShowPrices((isShown) => !isShown)}
+              onShowIncome={() => setIsIncomeOpen(true)}
               onManageStudents={() => setIsStudentManagerOpen(true)}
               onLogOut={onLogOut}
               onPreviousWeek={() => setSelectedDay(addWeeks(selectedDay, -1))}
@@ -120,7 +144,8 @@ function ScheduleWorkspace({ schedule, theme, onChangeTheme, onLogOut }: Schedul
             >
               <SegmentedControl legend="Вид расписания" name="view" options={SCHEDULE_VIEWS} value={view} onChange={setView} />
             </WeekSummary>
-            {statusMessage && <p className="status-message" role="status">{statusMessage}</p>}
+            {statusMessage && !movingLesson && <p className="status-message" role="status">{statusMessage}</p>}
+            {movingLesson && <MoveBanner lesson={movingLesson} problem={statusMessage} onCancel={() => setMovingLessonId(null)} />}
             <ScheduleViews
               view={view}
               weekDays={weekDays}
@@ -129,11 +154,13 @@ function ScheduleWorkspace({ schedule, theme, onChangeTheme, onLogOut }: Schedul
               isEditor={isEditor}
               isLoading={schedule.isLoading}
               areLessonsLoaded={schedule.areLessonsLoaded}
-              isBusy={schedule.isLoading || isSaving}
+              isBusy={isBusy}
               showPrices={showPrices}
               onSelectDay={setSelectedDay}
-              onCreateLesson={(date, time) => setDraft(createEmptyLesson(date, time))}
-              onEditLesson={setDraft}
+              movingLesson={movingLesson}
+              onChooseTime={chooseTime}
+              onChooseLesson={chooseLesson}
+              onMarkLessons={schedule.markLessons}
               onMoveLesson={schedule.moveLesson}
             />
           </div>
@@ -150,6 +177,12 @@ function ScheduleWorkspace({ schedule, theme, onChangeTheme, onLogOut }: Schedul
           onDelete={schedule.deleteLesson}
           onDeleteSeries={schedule.deleteLessonSeries}
           onManageStudents={() => setIsStudentManagerOpen(true)}
+          onPickTime={(lessonId) => {
+            // An earlier message would look like the reason why the first chosen time does not suit.
+            schedule.showStatus('');
+            setMovingLessonId(lessonId);
+            setDraft(null);
+          }}
           onClose={() => setDraft(null)}
         />
       )}
@@ -168,11 +201,25 @@ function ScheduleWorkspace({ schedule, theme, onChangeTheme, onLogOut }: Schedul
           onClose={() => setIsStudentManagerOpen(false)}
         />
       )}
+      {isIncomeOpen && (
+        <IncomeDialog
+          lessons={lessons}
+          statusMessage={statusMessage}
+          isEditor={isEditor}
+          isBusy={isBusy}
+          onMarkLessons={schedule.markLessons}
+          onClose={() => setIsIncomeOpen(false)}
+        />
+      )}
       {isEditor && isShareDialogOpen && (
         <ShareScheduleDialog onClose={() => setIsShareDialogOpen(false)} />
       )}
       {isEditor && isBackupDialogOpen && (
-        <BackupDialog onLoad={schedule.loadStoredSchedule} onClose={() => setIsBackupDialogOpen(false)} />
+        <BackupDialog
+          onLoad={schedule.loadStoredSchedule}
+          onRestore={schedule.replaceStoredSchedule}
+          onClose={() => setIsBackupDialogOpen(false)}
+        />
       )}
     </WorkspaceFrame>
   );

@@ -1,5 +1,5 @@
 import { readStoredChoice, storeChoice } from './storedChoice';
-import type { Lesson } from './types';
+import type { Lesson, LessonMarks } from './types';
 
 export type ScheduleView = 'calendar' | 'rows' | 'day' | 'cabinet';
 
@@ -10,7 +10,7 @@ export const SCHEDULE_VIEWS: ReadonlyArray<{ value: ScheduleView; label: string 
   { value: 'cabinet', label: 'Кабинет' },
 ];
 
-/** What every view needs to show lessons and to open the lesson form. */
+/** What every view needs to show lessons and to report what was chosen in it. */
 export type LessonViewProps = {
   /** Lessons of any dates; a view picks the ones it shows. */
   lessons: Lesson[];
@@ -18,8 +18,11 @@ export type LessonViewProps = {
   /** Changes are not accepted while something is being loaded or saved. */
   isBusy: boolean;
   showPrices: boolean;
-  onCreateLesson: (date: string, time: string) => void;
-  onEditLesson: (lesson: Lesson) => void;
+  /** While it is set, a chosen time moves this lesson instead of creating a new one. */
+  movingLesson?: Lesson;
+  onChooseTime: (date: string, time: string) => void;
+  onChooseLesson: (lesson: Lesson) => void;
+  onMarkLessons: (lessons: Lesson[], marks: LessonMarks) => void;
 };
 
 export const DEFAULT_VIEW: ScheduleView = 'calendar';

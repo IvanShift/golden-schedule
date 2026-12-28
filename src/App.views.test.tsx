@@ -4,12 +4,13 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccessLevel } from './accessControl';
+import { createEmptyLesson } from './lessons';
 import type { Lesson } from './types';
 
 const storageMocks = vi.hoisted(() => ({
   loadLessons: vi.fn(),
   loadStudents: vi.fn(),
-  saveLessons: vi.fn(),
+  updateLessons: vi.fn(),
 }));
 const accessMocks = vi.hoisted(() => ({ loadCurrentAccessLevel: vi.fn() }));
 
@@ -36,14 +37,11 @@ import { App } from './App';
 
 function lesson(overrides: Partial<Lesson>): Lesson {
   return {
+    ...createEmptyLesson('2026-08-12', '10:00'),
     id: 'lesson',
     student: 'Анна',
     subject: 'english',
-    date: '2026-08-12',
-    time: '10:00',
-    durationMinutes: 60,
     basePriceKopecks: 100_000,
-    note: '',
     ...overrides,
   };
 }
@@ -67,7 +65,7 @@ describe('schedule views', () => {
     localStorage.clear();
     storageMocks.loadLessons.mockReset().mockResolvedValue(lessons);
     storageMocks.loadStudents.mockReset().mockResolvedValue([]);
-    storageMocks.saveLessons.mockReset().mockResolvedValue(undefined);
+    storageMocks.updateLessons.mockReset().mockImplementation(async (updates: Lesson[]) => updates.map(({ id }) => id));
     container = document.createElement('div');
     document.body.append(container);
   });
@@ -190,7 +188,7 @@ describe('schedule views', () => {
         // The card of 18:30 starts at 1050; it is grabbed 70 pixels from its left edge.
         await drag('friday', 1120, '2026-08-13', 430);
 
-        expect(storageMocks.saveLessons).toHaveBeenCalledWith([
+        expect(storageMocks.updateLessons).toHaveBeenCalledWith([
           expect.objectContaining({ id: 'friday', date: '2026-08-13', time: '11:30' }),
         ]);
       });
@@ -200,7 +198,7 @@ describe('schedule views', () => {
         // The card of 15:00–16:30 takes the pixels from 700 to 850; it is grabbed near its right edge.
         await drag('afternoon', 830, '2026-08-12', 830 + nudge);
 
-        expect(storageMocks.saveLessons).not.toHaveBeenCalled();
+        expect(storageMocks.updateLessons).not.toHaveBeenCalled();
       });
     });
 

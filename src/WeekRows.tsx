@@ -15,6 +15,7 @@ import { formatCount, LESSON_FORMS } from './russianPlural';
 import { getNearestHourRow, getTrackShare, HOUR_ROWS } from './scheduleGrid';
 import { getDayLessons, summarizeLessons } from './scheduleOverview';
 import type { LessonViewProps } from './scheduleView';
+import { LessonMark } from './LessonMark';
 import { SUBJECT_LABELS } from './students';
 import type { Lesson } from './types';
 import { useLessonDrag } from './useLessonDrag';
@@ -61,8 +62,9 @@ function DayRow({
   isEditor,
   isBusy,
   showPrices,
-  onCreateLesson,
-  onEditLesson,
+  movingLesson,
+  onChooseTime,
+  onChooseLesson,
 }: DayRowProps) {
   const dayLessons = getDayLessons(lessons, day);
   const { lessonCount, totalPriceKopecks } = summarizeLessons(dayLessons);
@@ -97,14 +99,14 @@ function DayRow({
         onDragOver={canChange ? (event) => event.preventDefault() : undefined}
         onDrop={canChange ? dropOnTrack : undefined}
       >
-        {isEditor && findFreeStarts(day, dayLessons).map(({ time, width }) => (
+        {isEditor && findFreeStarts(day, dayLessons, movingLesson).map(({ time, width }) => (
           <button
             type="button"
             className="week-row-slot"
             key={time}
             style={getTrackStyle(timeToMinutes(time), width)}
-            onClick={() => onCreateLesson(day, time)}
-            aria-label={`Добавить занятие ${formatLongDate(day)}, ${time}`}
+            onClick={() => onChooseTime(day, time)}
+            aria-label={`${movingLesson ? 'Перенести на' : 'Добавить занятие'} ${formatLongDate(day)}, ${time}`}
             disabled={isBusy}
           >
             +
@@ -112,15 +114,15 @@ function DayRow({
         ))}
         {dayLessons.map((lesson) => (
           <article
-            className={`lesson-card week-row-lesson subject-${lesson.subject}`}
+            className={`lesson-card week-row-lesson subject-${lesson.subject} ${lesson.id === movingLesson?.id ? 'is-moving' : ''}`}
             data-lesson-id={lesson.id}
             key={lesson.id}
             style={getTrackStyle(timeToMinutes(lesson.time), lesson.durationMinutes)}
-            title={[lesson.student, lesson.note].filter(Boolean).join('. ')}
+            title={[lesson.student, lesson.topic, lesson.note].filter(Boolean).join('. ')}
             draggable={canChange}
             onDragStart={(event) => grabLesson(event, lesson)}
             onDragEnd={drag.endDrag}
-            {...(isEditor && getButtonProps(() => onEditLesson(lesson)))}
+            {...(isEditor && getButtonProps(() => onChooseLesson(lesson)))}
           >
             <strong>{lesson.student}</strong>
             <span>{SUBJECT_LABELS[lesson.subject]}</span>
@@ -128,6 +130,7 @@ function DayRow({
             {showPrices && (
               <small className="lesson-price">{formatPriceKopecks(getLessonTotalPriceKopecks(lesson))}</small>
             )}
+            <LessonMark lesson={lesson} />
           </article>
         ))}
         {isToday && isWorkingTime && (
@@ -149,11 +152,16 @@ function getTrackStyle(startMinutes: number, durationMinutes: number): CSSProper
   };
 }
 
-/** Where an hour lesson can start: at the beginning of an hour or, when that is taken, in its second half. */
-function findFreeStarts(date: string, dayLessons: Lesson[]) {
+/**
+ * Where an hour lesson, or the one that is being moved, can start: at the beginning of an hour or,
+ * when that is taken, in its second half.
+ */
+function findFreeStarts(date: string, dayLessons: Lesson[], movingLesson?: Lesson) {
+  const { id, durationMinutes } = movingLesson ?? { id: '', durationMinutes: 60 as const };
   const canStartAt = (time: string) => {
-    const lesson = { id: '', date, time, durationMinutes: 60 as const };
-    return isLessonWithinSchedule(lesson) && !dayLessons.some((dayLesson) => doLessonsOverlap(lesson, dayLesson));
+    const lesson = { id, date, time, durationMinutes };
+    return isLessonWithinSchedule(lesson)
+      && !dayLessons.some((dayLesson) => dayLesson.id !== id && doLessonsOverlap(lesson, dayLesson));
   };
 
   return HOUR_ROWS.flatMap((rowTime) => {

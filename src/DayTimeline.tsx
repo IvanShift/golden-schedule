@@ -1,17 +1,13 @@
-import { Plus } from 'lucide-react';
+import { CheckCheck, Coins, Plus } from 'lucide-react';
+import { formatLongDate } from './calendarDates';
 import { minutesToTime } from './clockTime';
 import type { Moment } from './currentMoment';
+import { describeMarks } from './income';
 import { formatPriceKopecks, getLessonEndTime, getLessonTotalPriceKopecks } from './lessonRules';
-import { getDayLessons, getDayWindows, getLessonState, type FreeWindow, type LessonState } from './scheduleOverview';
+import { getDayLessons, getDayWindows, getLessonState, getWindowStarts, type FreeWindow } from './scheduleOverview';
 import type { LessonViewProps } from './scheduleView';
 import { SUBJECT_LABELS } from './students';
 import type { Lesson } from './types';
-
-const STATE_LABELS: Record<LessonState, string> = {
-  past: 'Прошло',
-  current: 'Идёт сейчас',
-  upcoming: '',
-};
 
 export type DayTimelineProps = LessonViewProps & {
   day: string;
@@ -24,24 +20,21 @@ type TimelineEntry = { time: string } & (
   | { kind: 'now' }
 );
 
-/** Lessons of a day from morning to evening. An editor also sees the free time, which adds a lesson. */
-export function DayTimeline({
-  day,
-  now,
-  lessons,
-  isEditor,
-  isBusy,
-  showPrices,
-  onCreateLesson,
-  onEditLesson,
-}: DayTimelineProps) {
+/**
+ * Lessons of a day from morning to evening. An editor also sees the free time, which adds a lesson or
+ * accepts the one that is being moved, and marks lessons that have begun.
+ */
+export function DayTimeline({ day, now, ...lessonProps }: DayTimelineProps) {
+  const { lessons, isEditor, isBusy, movingLesson, onChooseTime } = lessonProps;
   const dayLessons = getDayLessons(lessons, day);
   const entries: TimelineEntry[] = dayLessons.map((lesson) => ({ kind: 'lesson', time: lesson.time, lesson }));
   if (day === now.date) {
     entries.push({ kind: 'now', time: minutesToTime(now.minutes) });
   }
   if (isEditor) {
-    entries.push(...getDayWindows(lessons, day, now).map((window) => (
+    // The present place of the moved lesson is free for the lesson itself.
+    const otherLessons = lessons.filter((lesson) => lesson.id !== movingLesson?.id);
+    entries.push(...getDayWindows(otherLessons, day, now).map((window) => (
       { kind: 'window' as const, time: window.from, window }
     )));
   }
@@ -56,12 +49,23 @@ export function DayTimeline({
         }
         if (entry.kind === 'window') {
           const { from, to } = entry.window;
-          return (
+          return movingLesson ? (
+            <div
+              className="timeline-target"
+              role="group"
+              aria-label={`Перенести на ${formatLongDate(day)}, свободно ${from}–${to}`}
+              key={`window-${from}`}
+            >
+              {getWindowStarts(entry.window, movingLesson.durationMinutes).map((time) => (
+                <button type="button" key={time} onClick={() => onChooseTime(day, time)} disabled={isBusy}>{time}</button>
+              ))}
+            </div>
+          ) : (
             <button
               type="button"
               className="timeline-window"
               key={`window-${from}`}
-              onClick={() => onCreateLesson(day, from)}
+              onClick={() => onChooseTime(day, from)}
               aria-label={`Добавить занятие, свободно ${from}–${to}`}
               disabled={isBusy}
             >
@@ -72,29 +76,21 @@ export function DayTimeline({
           );
         }
         return (
-          <TimelineLesson
-            key={entry.lesson.id}
-            lesson={entry.lesson}
-            state={getLessonState(entry.lesson, now)}
-            showPrice={showPrices}
-            onEdit={isEditor ? onEditLesson : undefined}
-          />
+          <TimelineLesson key={entry.lesson.id} lesson={entry.lesson} now={now} {...lessonProps} />
         );
       })}
     </div>
   );
 }
 
-type TimelineLessonProps = {
-  lesson: Lesson;
-  state: LessonState;
-  showPrice: boolean;
-  /** Without it the card is plain text. */
-  onEdit?: (lesson: Lesson) => void;
-};
+type TimelineLessonProps = LessonViewProps & { lesson: Lesson; now: Moment };
 
-function TimelineLesson({ lesson, state, showPrice, onEdit }: TimelineLessonProps) {
-  const className = `lesson-card timeline-lesson subject-${lesson.subject}`;
+function TimelineLesson({ lesson, now, isEditor, isBusy, showPrices, movingLesson, onChooseLesson, onMarkLessons }: TimelineLessonProps) {
+  const cardProps = {
+    className: `lesson-card timeline-lesson subject-${lesson.subject} ${lesson.id === movingLesson?.id ? 'is-moving' : ''}`,
+    'data-lesson-id': lesson.id,
+  };
+  const stateLabel = describeState(lesson, now);
   const content = (
     <>
       <span className="timeline-time">
@@ -105,15 +101,53 @@ function TimelineLesson({ lesson, state, showPrice, onEdit }: TimelineLessonProp
         <strong>{lesson.student}</strong>
         <span>
           {SUBJECT_LABELS[lesson.subject]}
-          {showPrice && ` · ${formatPriceKopecks(getLessonTotalPriceKopecks(lesson))}`}
+          {showPrices && ` · ${formatPriceKopecks(getLessonTotalPriceKopecks(lesson))}`}
         </span>
+        {lesson.topic && <small>Тема: {lesson.topic}</small>}
+        {lesson.homework && <small>Задано: {lesson.homework}</small>}
         {lesson.note && <small>{lesson.note}</small>}
       </span>
-      {STATE_LABELS[state] && <span className="timeline-state">{STATE_LABELS[state]}</span>}
+      {stateLabel && <span className="timeline-state">{stateLabel}</span>}
     </>
   );
 
-  return onEdit
-    ? <button type="button" className={className} data-lesson-id={lesson.id} onClick={() => onEdit(lesson)}>{content}</button>
-    : <article className={className} data-lesson-id={lesson.id}>{content}</article>;
+  if (!isEditor) {
+    return <article {...cardProps}>{content}</article>;
+  }
+
+  return (
+    <div className="timeline-entry">
+      <button type="button" {...cardProps} onClick={() => onChooseLesson(lesson)}>{content}</button>
+      {!movingLesson && getLessonState(lesson, now) !== 'upcoming' && (
+        <div className="lesson-marks" role="group" aria-label={`Отметки: ${lesson.student}, ${lesson.time}`}>
+          <button
+            type="button"
+            aria-pressed={lesson.isHeld}
+            onClick={() => onMarkLessons([lesson], { isHeld: !lesson.isHeld })}
+            disabled={isBusy}
+          >
+            <CheckCheck size={18} aria-hidden="true" />
+            Проведён
+          </button>
+          <button
+            type="button"
+            aria-pressed={lesson.isPaid}
+            onClick={() => onMarkLessons([lesson], { isPaid: !lesson.isPaid })}
+            disabled={isBusy}
+          >
+            <Coins size={18} aria-hidden="true" />
+            Оплачен
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The marks say more about a past lesson than the fact that it is over. */
+function describeState(lesson: Lesson, now: Moment) {
+  const state = getLessonState(lesson, now);
+  const marks = describeMarks(lesson);
+  if (state === 'current') return ['Идёт сейчас', marks].filter(Boolean).join(', ');
+  return marks || (state === 'past' ? 'Прошло' : '');
 }

@@ -86,6 +86,18 @@ export function getDayWindows(lessons: Lesson[], date: string, now: Moment) {
   return findFreeWindows(getDayLessons(lessons, date), date === now.date ? now.minutes : undefined);
 }
 
+/** Where a lesson of the given length can start inside a window: at its beginning and at every half hour. */
+export function getWindowStarts({ from, to }: FreeWindow, durationMinutes: number) {
+  const windowStart = timeToMinutes(from);
+  const lastStart = timeToMinutes(to) - durationMinutes;
+  const nextHalfHour = (Math.floor(windowStart / WINDOW_START_STEP_MINUTES) + 1) * WINDOW_START_STEP_MINUTES;
+  const starts = [windowStart];
+  for (let start = nextHalfHour; start <= lastStart; start += WINDOW_START_STEP_MINUTES) {
+    starts.push(start);
+  }
+  return starts.filter((start) => start <= lastStart).map(minutesToTime);
+}
+
 /** Free time of the days that are not over yet, in words; days without any are left out. */
 export function describeFreeDays(lessons: Lesson[], days: string[], now: Moment) {
   return days.filter((day) => day >= now.date).flatMap((day) => {

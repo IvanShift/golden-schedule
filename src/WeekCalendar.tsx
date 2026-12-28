@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { formatLongDate } from './calendarDates';
 import { DayHeadings } from './DayHeadings';
 import { formatPriceKopecks, getLessonTotalPriceKopecks } from './lessonRules';
+import { LessonMark } from './LessonMark';
 import { LessonSummary } from './LessonSummary';
 import { getLessonCardStyle, getSlotKey, groupLessonsBySlot, HOUR_ROWS } from './scheduleGrid';
 import type { LessonViewProps } from './scheduleView';
@@ -23,8 +24,9 @@ export function WeekCalendar({
   isLoading,
   isBusy,
   showPrices,
-  onCreateLesson,
-  onEditLesson,
+  movingLesson,
+  onChooseTime,
+  onChooseLesson,
   onMoveLesson,
 }: WeekCalendarProps) {
   const { startDrag, endDrag, dropLesson } = useLessonDrag(lessons, onMoveLesson);
@@ -50,7 +52,7 @@ export function WeekCalendar({
                 type="button"
                 className={`slot ${slotLessons.length ? 'has-lesson' : ''}`}
                 key={day}
-                onClick={() => (lessonAtRowStart ? onEditLesson(lessonAtRowStart) : onCreateLesson(day, rowTime))}
+                onClick={() => (lessonAtRowStart ? onChooseLesson(lessonAtRowStart) : onChooseTime(day, rowTime))}
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={() => dropLesson(day, rowTime)}
                 aria-label={`Ячейка ${formatLongDate(day)}, ${rowTime}`}
@@ -60,7 +62,7 @@ export function WeekCalendar({
                   <span className="slot-lessons">
                     {slotLessons.map((lesson) => (
                       <article
-                        className={`lesson-card subject-${lesson.subject}`}
+                        className={`lesson-card subject-${lesson.subject} ${lesson.id === movingLesson?.id ? 'is-moving' : ''}`}
                         data-lesson-id={lesson.id}
                         draggable={isEditor && !isBusy}
                         key={lesson.id}
@@ -68,7 +70,7 @@ export function WeekCalendar({
                         onClick={(event) => {
                           event.stopPropagation();
                           if (isEditor) {
-                            onEditLesson(lesson);
+                            onChooseLesson(lesson);
                           }
                         }}
                         onDragStart={() => startDrag(lesson)}
@@ -78,7 +80,9 @@ export function WeekCalendar({
                         {showPrices && (
                           <small className="lesson-price">{formatPriceKopecks(getLessonTotalPriceKopecks(lesson))}</small>
                         )}
+                        {lesson.topic && <small>{lesson.topic}</small>}
                         {lesson.note && <small>{lesson.note}</small>}
+                        <LessonMark lesson={lesson} />
                       </article>
                     ))}
                   </span>
