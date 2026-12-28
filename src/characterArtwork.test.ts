@@ -61,7 +61,8 @@ async function readMeaningfulVisibleLeft(fileName: string): Promise<number> {
   throw new Error(`No meaningful visible alpha content in ${fileName}`);
 }
 
-describe('character artwork configuration', () => {
+// Decoding the full-size drawings takes seconds when the machine is busy.
+describe('character artwork configuration', { timeout: 30_000 }, () => {
   it('keeps separate light and dark assets', () => {
     expect(CHARACTER_ARTWORK.light.src).toContain('ultimate.webp');
     expect(CHARACTER_ARTWORK.dark.src).toContain('ultimate-dark.webp');

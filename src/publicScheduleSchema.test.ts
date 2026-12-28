@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const schema = readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
+// Git on Windows can check the file out with other line endings.
+const schema = readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 function functionDefinition(name: string) {
   return schema.match(
